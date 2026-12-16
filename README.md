@@ -13,8 +13,11 @@ categories, layouts and palettes) have landed on top of it. See
 ## What it does
 
 - Create Lists of Tasks, with optional due dates
-- Share a List with other hub-authorized users — they can toggle tasks done and comment, but not
-  edit the list's content
+- Anyone can sign up through login, with Google; the same limits apply to everyone
+- Share a List or a recurring template by typing someone's exact email address, registered or not —
+  they can toggle tasks done and comment, but not edit the list's content
+- A shared demo account, one click from the home page, reset every night
+- Delete your account and everything you own from Settings
 - Optional, one-way, manual sync of due-dated Tasks to your own Google Calendar
 - Recurring ListTemplates that spawn dated occurrences on a schedule, and auto-archive the stale
   ones
@@ -80,7 +83,7 @@ REGISTER_REDIRECT_URIS=http://localhost:3000/api/auth/callback/login \
 REGISTER_KIND=confidential \
 go run ./cmd/login register-client
 
-ISSUER=http://localhost:4000 DATABASE_URL=<login's throwaway Postgres> \
+PORT=4000 ISSUER=http://localhost:4000 DATABASE_URL=<login's throwaway Postgres> \
 GOOGLE_CLIENT_ID=placeholder GOOGLE_CLIENT_SECRET=placeholder \
 OWNER_EMAIL=you@example.com SESSION_SECRET=dev-secret \
 KEY_ENCRYPTION_KEY=dev-key-encryption-secret \
@@ -90,7 +93,9 @@ go run ./cmd/login serve
 Then in `frontend/.env` set `OIDC_ISSUER=http://localhost:4000`, `OIDC_CLIENT_SECRET` to the secret
 you just registered, and `AUTH_SECRET` to any fresh value (`openssl rand -base64 32`).
 
-Signing in needs an approved `login` user who also has a `client_members` grant for `todolist`. If
+Add `REGISTER_OPEN_REGISTRATION=true` to the `register-client` command to run todolist open, as in
+production: then any `login` user who is not blocked can sign in. Without it, signing in needs an
+approved `login` user who also has a `client_members` grant for `todolist`. If
 Google OAuth isn't usable from your environment, seed a `sessions` row and sign the `login_session`
 cookie by hand — see login's own `examples/go-client/README.md`, "Testing without Google".
 
@@ -123,6 +128,7 @@ Run from the repo root with `pnpm --filter backend <script>` / `pnpm --filter fr
 
 - [docs/architecture.md](docs/architecture.md) — components, data flow, deployment topology
 - [docs/decisions.md](docs/decisions.md) — ADRs for every hard-to-reverse design/implementation call
+- [docs/launch.md](docs/launch.md) — the owner's ordered steps to open todolist to the public
 - [knowledge/domain-model.md](knowledge/domain-model.md) — entities and relationships
 - [knowledge/business-rules.md](knowledge/business-rules.md) — permission/sharing/sync rules
 - [knowledge/glossary.md](knowledge/glossary.md) — canonical terminology
