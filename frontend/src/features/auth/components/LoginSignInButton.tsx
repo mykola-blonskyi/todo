@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { getCsrfToken } from 'next-auth/react';
 import { Button } from '@ui/components/button';
 import { Link } from '@shared/lib/i18n/navigation';
@@ -22,6 +22,7 @@ export function LoginSignInButton({
 }: LoginSignInButtonProps) {
   const t = useTranslations('LoginPage');
   const tDemo = useTranslations('Demo');
+  const locale = useLocale();
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -57,9 +58,13 @@ export function LoginSignInButton({
   const hiddenFields = (
     <>
       <input type="hidden" name="csrfToken" value={csrfToken ?? ''} />
-      {callbackUrl && (
-        <input type="hidden" name="callbackUrl" value={callbackUrl} />
-      )}
+      {/* Always sent: without it Auth.js falls back to the last sign-out's
+          redirect, so signing in after a sign-out landed on the sign-in page. */}
+      <input
+        type="hidden"
+        name="callbackUrl"
+        value={callbackUrl ?? `/${locale}`}
+      />
     </>
   );
 
