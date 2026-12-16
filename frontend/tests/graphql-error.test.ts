@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { GraphQLRequestError, isMissing } from '@shared/lib/graphql-client';
+import {
+  GraphQLRequestError,
+  isMissing,
+  limitReached,
+} from '@shared/lib/graphql-client';
 
 function error(code?: string) {
   return new GraphQLRequestError([{ message: 'nope', extensions: { code } }]);
@@ -19,5 +23,29 @@ describe('isMissing', () => {
 
   it('is false for a network failure, which is not a GraphQL error at all', () => {
     expect(isMissing(new TypeError('fetch failed'))).toBe(false);
+  });
+});
+
+describe('limitReached', () => {
+  function refusal(code: string, limit?: string) {
+    return new GraphQLRequestError([
+      { message: 'nope', extensions: { code, limit } },
+    ]);
+  }
+
+  it('names the limit the backend refused the write for', () => {
+    expect(limitReached(refusal('LIMIT_REACHED', 'listsPerUser'))).toBe(
+      'listsPerUser',
+    );
+  });
+
+  it('is null for a limit this app does not know', () => {
+    expect(limitReached(refusal('LIMIT_REACHED', 'toString'))).toBeNull();
+    expect(limitReached(refusal('LIMIT_REACHED'))).toBeNull();
+  });
+
+  it('is null for any other error', () => {
+    expect(limitReached(refusal('FORBIDDEN', 'listsPerUser'))).toBeNull();
+    expect(limitReached(new TypeError('fetch failed'))).toBeNull();
   });
 });

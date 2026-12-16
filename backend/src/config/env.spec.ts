@@ -7,6 +7,7 @@ const valid = {
   GOOGLE_CLIENT_ID: 'client-id',
   GOOGLE_CLIENT_SECRET: 'client-secret',
   TOKEN_ENCRYPTION_KEY: 'y6pTgWQY7Sl4qAIAYKKubuJjYOXMxr0yfPWWBHNCsRQ=',
+  BACKEND_SECRET: 'e2e-dummy-backend-secret-not-a-real-one-0001',
 };
 
 describe('validateEnv', () => {
@@ -28,6 +29,12 @@ describe('validateEnv', () => {
         TOKEN_ENCRYPTION_KEY: 'dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItYWVzMjU2',
       }),
     ).toThrow('32 bytes');
+  });
+
+  it('rejects a BACKEND_SECRET shorter than 32 characters', () => {
+    expect(() =>
+      validateEnv({ ...valid, BACKEND_SECRET: 'too-short' }),
+    ).toThrow('BACKEND_SECRET');
   });
 
   it('rejects a HUB_URL that is not a URL', () => {

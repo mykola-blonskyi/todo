@@ -7,6 +7,8 @@ import { Link } from '@shared/lib/i18n/navigation';
 import { cn } from '@shared/lib/utils';
 import { Button } from '@ui/components/button';
 import { Input } from '@ui/components/input';
+import { LimitMessage, type LimitResult } from '@ui/limit-message';
+import { LIMITS } from '@shared/lib/limits';
 import type { Category } from '@features/categories';
 import {
   assignCategoryAction,
@@ -324,6 +326,7 @@ function AddListForm({
   const t = useTranslations('Board');
   const tLists = useTranslations('Lists');
   const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState<LimitResult>(null);
   const action = createListInCategoryAction.bind(null, categoryId);
 
   if (!open) {
@@ -341,8 +344,9 @@ function AddListForm({
   return (
     <form
       action={async (formData) => {
-        await action(formData);
-        setOpen(false);
+        const refused = await action(formData);
+        setLimit(refused);
+        if (!refused) setOpen(false);
       }}
       className="flex flex-col gap-2 rounded-xl border bg-card p-2"
     >
@@ -351,8 +355,10 @@ function AddListForm({
         placeholder={tLists('createPlaceholder')}
         aria-label={t('addListLabel', { category: categoryName })}
         required
+        maxLength={LIMITS.titleLength}
         autoFocus
       />
+      <LimitMessage limit={limit} />
       <div className="flex gap-2">
         <Button type="submit" size="sm">
           {tLists('createButton')}
@@ -361,7 +367,10 @@ function AddListForm({
           type="button"
           size="sm"
           variant="ghost"
-          onClick={() => setOpen(false)}
+          onClick={() => {
+            setLimit(null);
+            setOpen(false);
+          }}
         >
           {t('cancel')}
         </Button>
