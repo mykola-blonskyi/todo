@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { getCsrfToken } from 'next-auth/react';
 import { Button } from '@ui/components/button';
+import { Link } from '@shared/lib/i18n/navigation';
 
 interface LoginSignInButtonProps {
   callbackUrl?: string;
@@ -56,6 +57,21 @@ export function LoginSignInButton({ callbackUrl }: LoginSignInButtonProps) {
       <Button type="submit" className="w-full" disabled={!csrfToken}>
         {t('signInButton')}
       </Button>
+      {/* PL-5's "View demo" button goes here, beside sign-in on every page that offers it. */}
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+        {t.rich('consent', {
+          terms: (chunks) => (
+            <Link href="/terms" className="underline underline-offset-4">
+              {chunks}
+            </Link>
+          ),
+          privacy: (chunks) => (
+            <Link href="/privacy" className="underline underline-offset-4">
+              {chunks}
+            </Link>
+          ),
+        })}
+      </p>
     </form>
   );
 }

@@ -45,9 +45,9 @@ export async function identityFromRequestLike(
 
 // Shared by proxy.ts (page requests) and the /api/google/calendar routes,
 // which proxy() skips by path. A valid token already
-// implies authorization - login only issues one after its approved-status and
-// `todolist` client_members checks (docs/decisions.md ADR-016) - so there's no
-// separate allow/deny call the way resolveIdentity() used to make.
+// implies authorization - login only issues one to a user it does not block,
+// with a `todolist` client_members grant (docs/decisions.md ADR-016, ADR-019) -
+// so there's no separate allow/deny call the way resolveIdentity() used to make.
 export function getIdentity(request: NextRequest): Promise<Identity | null> {
   return identityFromRequestLike(request);
 }
