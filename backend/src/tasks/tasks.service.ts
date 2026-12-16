@@ -6,6 +6,12 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { ListShareStatus, Prisma } from '@prisma/client';
 import { TaskMoveDirection } from './task-move-direction';
+import {
+  LIMITS,
+  LimitReachedException,
+  lockRow,
+  requireMaxLength,
+} from '../limits';
 
 @Injectable()
 export class TasksService {
@@ -54,18 +60,29 @@ export class TasksService {
     await this.requireOwnedList(ownerId, listId);
     const trimmedTitle = this.requireTitle(title);
 
-    const last = await this.prisma.task.findFirst({
-      where: { listId },
-      orderBy: { position: 'desc' },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'lists', listId);
+      const count = await tx.task.count({ where: { listId } });
+      if (count >= LIMITS.tasksPerList) {
+        throw new LimitReachedException(
+          'tasksPerList',
+          `A list can hold at most ${LIMITS.tasksPerList} tasks`,
+        );
+      }
 
-    return this.prisma.task.create({
-      data: {
-        listId,
-        title: trimmedTitle,
-        dueDate: dueDate ?? null,
-        position: (last?.position ?? -1) + 1,
-      },
+      const last = await tx.task.findFirst({
+        where: { listId },
+        orderBy: { position: 'desc' },
+      });
+
+      return tx.task.create({
+        data: {
+          listId,
+          title: trimmedTitle,
+          dueDate: dueDate ?? null,
+          position: (last?.position ?? -1) + 1,
+        },
+      });
     });
   }
 
@@ -142,7 +159,7 @@ export class TasksService {
     if (!trimmed) {
       throw new BadRequestException('Task title must not be empty');
     }
-    return trimmed;
+    return requireMaxLength(trimmed, 'titleLength', 'Task title');
   }
 
   private async requireOwnedList(ownerId: string, listId: string) {

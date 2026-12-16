@@ -9,6 +9,12 @@ import { HubClientService } from '../hub/hub-client.service';
 import { ListTemplateRecurrenceType, ListTemplateStatus } from '@prisma/client';
 import type { ShareCandidateInput } from '../list-shares/share-candidate.input';
 import { validateRecurrence } from './validate-recurrence';
+import {
+  LIMITS,
+  LimitReachedException,
+  lockRow,
+  requireMaxLength,
+} from '../limits';
 
 interface ListTemplateInput {
   title: string;
@@ -80,15 +86,29 @@ export class ListTemplatesService {
     };
     validateRecurrence(recurrence);
 
-    return this.prisma.listTemplate.create({
-      data: {
-        ownerId,
-        title: this.requireTitle(input.title),
-        taskTitles: input.taskTitles,
-        ...recurrence,
-        streakStartDate: input.streakStartDate ?? null,
-        defaultCategoryId: input.defaultCategoryId ?? null,
-      },
+    const title = this.requireTitle(input.title);
+    const taskTitles = this.requireTaskTitles(input.taskTitles);
+
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'users', ownerId);
+      const owned = await tx.listTemplate.count({ where: { ownerId } });
+      if (owned >= LIMITS.templatesPerUser) {
+        throw new LimitReachedException(
+          'templatesPerUser',
+          `You can own at most ${LIMITS.templatesPerUser} templates`,
+        );
+      }
+
+      return tx.listTemplate.create({
+        data: {
+          ownerId,
+          title,
+          taskTitles,
+          ...recurrence,
+          streakStartDate: input.streakStartDate ?? null,
+          defaultCategoryId: input.defaultCategoryId ?? null,
+        },
+      });
     });
   }
 
@@ -128,7 +148,10 @@ export class ListTemplatesService {
           title: this.requireTitle(updates.title),
         }),
         ...(updates.taskTitles !== undefined && {
-          taskTitles: updates.taskTitles,
+          taskTitles: this.requireTaskTitles(
+            updates.taskTitles,
+            existing.taskTitles,
+          ),
         }),
         ...(updates.recurrenceType !== undefined && {
           recurrenceType: updates.recurrenceType,
@@ -255,7 +278,28 @@ export class ListTemplatesService {
     if (!trimmed) {
       throw new BadRequestException('ListTemplate title must not be empty');
     }
-    return trimmed;
+    return requireMaxLength(trimmed, 'titleLength', 'ListTemplate title');
+  }
+
+  // Content already over a limit stays editable down (Rule 30): an existing
+  // template may keep its length and its unchanged entries, only new entries
+  // are held to the limits.
+  private requireTaskTitles(taskTitles: string[], existing: string[] = []) {
+    if (
+      taskTitles.length > Math.max(LIMITS.checklistEntries, existing.length)
+    ) {
+      throw new LimitReachedException(
+        'checklistEntries',
+        `A template can hold at most ${LIMITS.checklistEntries} checklist entries`,
+      );
+    }
+    const kept = new Set(existing);
+    for (const entry of taskTitles) {
+      if (!kept.has(entry)) {
+        requireMaxLength(entry, 'titleLength', 'Checklist entry');
+      }
+    }
+    return taskTitles;
   }
 
   private async requireOwned(ownerId: string, id: string) {

@@ -11,6 +11,7 @@ const envSchema = z.object({
     .refine((value) => Buffer.from(value, 'base64').length === 32, {
       message: 'must be base64 that decodes to 32 bytes',
     }),
+  BACKEND_SECRET: z.string().min(32),
   PORT: z.coerce.number().int().positive().optional(),
 });
 

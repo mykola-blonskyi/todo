@@ -10,6 +10,12 @@ import { CalendarSyncService } from '../google-calendar/calendar-sync.service';
 import { ListShareStatus } from '@prisma/client';
 import { BulkDeleteResult } from '../graphql/bulk-delete-result.model';
 import { bulkDelete } from '../graphql/bulk-delete';
+import {
+  LIMITS,
+  LimitReachedException,
+  lockRow,
+  requireMaxLength,
+} from '../limits';
 
 const STALE_AFTER_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,8 +31,17 @@ export class ListsService {
   ) {}
 
   createList(ownerId: string, title: string) {
-    return this.prisma.list.create({
-      data: { ownerId, title: this.requireTitle(title) },
+    const trimmed = this.requireTitle(title);
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'users', ownerId);
+      const owned = await tx.list.count({ where: { ownerId } });
+      if (owned >= LIMITS.listsPerUser) {
+        throw new LimitReachedException(
+          'listsPerUser',
+          `You can own at most ${LIMITS.listsPerUser} lists`,
+        );
+      }
+      return tx.list.create({ data: { ownerId, title: trimmed } });
     });
   }
 
@@ -204,7 +219,7 @@ export class ListsService {
     if (!trimmed) {
       throw new BadRequestException('List title must not be empty');
     }
-    return trimmed;
+    return requireMaxLength(trimmed, 'titleLength', 'List title');
   }
 
   // A List that isn't the caller's own might as well not exist from their

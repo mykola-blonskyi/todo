@@ -6,6 +6,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { OccurrencesService } from '../src/occurrences/occurrences.service';
 import { testDb } from './setup/db';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
@@ -35,6 +36,7 @@ describe('Occurrence spawn cron wiring', () => {
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;

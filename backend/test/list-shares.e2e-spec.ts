@@ -8,6 +8,7 @@ import { ShareCandidateInput } from '../src/list-shares/share-candidate.input';
 import { testDb } from './setup/db';
 import { UsersService } from '../src/users/users.service';
 import { stubHubProjectMembers } from './setup/hub';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
@@ -60,6 +61,7 @@ describe('List Sharing (GraphQL)', () => {
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
 
