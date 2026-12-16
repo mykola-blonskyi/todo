@@ -1,20 +1,29 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { graphqlFetch } from '@shared/lib/graphql-client';
+import { graphqlFetch, limitReached } from '@shared/lib/graphql-client';
+import type { LimitName } from '@shared/lib/limits';
 
-export async function createListAction(formData: FormData) {
+export async function createListAction(
+  formData: FormData,
+): Promise<LimitName | undefined> {
   const title = formData.get('title');
   if (typeof title !== 'string' || !title.trim()) {
     return;
   }
 
-  await graphqlFetch(
-    `mutation CreateList($title: String!) {
-      createList(title: $title) { id }
-    }`,
-    { title },
-  );
+  try {
+    await graphqlFetch(
+      `mutation CreateList($title: String!) {
+        createList(title: $title) { id }
+      }`,
+      { title },
+    );
+  } catch (error) {
+    const limit = limitReached(error);
+    if (!limit) throw error;
+    return limit;
+  }
 
   revalidatePath('/[locale]', 'page');
 }
@@ -45,18 +54,25 @@ export async function deleteListsAction(
 export async function createListInCategoryAction(
   categoryId: string | null,
   formData: FormData,
-) {
+): Promise<LimitName | undefined> {
   const title = formData.get('title');
   if (typeof title !== 'string' || !title.trim()) {
     return;
   }
 
-  const { createList } = await graphqlFetch<{ createList: { id: string } }>(
-    `mutation CreateList($title: String!) {
-      createList(title: $title) { id }
-    }`,
-    { title },
-  );
+  let createList: { id: string };
+  try {
+    ({ createList } = await graphqlFetch<{ createList: { id: string } }>(
+      `mutation CreateList($title: String!) {
+        createList(title: $title) { id }
+      }`,
+      { title },
+    ));
+  } catch (error) {
+    const limit = limitReached(error);
+    if (!limit) throw error;
+    return limit;
+  }
 
   if (categoryId) {
     await graphqlFetch(

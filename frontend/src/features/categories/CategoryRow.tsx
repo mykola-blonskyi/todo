@@ -4,6 +4,8 @@ import { useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@ui/components/button';
 import { Input } from '@ui/components/input';
+import { LimitMessage, type LimitResult } from '@ui/limit-message';
+import { LIMITS } from '@shared/lib/limits';
 import { CategorySelectionCheckbox } from './CategorySelection';
 import { renameCategoryAction, deleteCategoryAction } from './actions';
 import type { Category } from './types';
@@ -16,17 +18,19 @@ export function CategoryRow({ category }: CategoryRowProps) {
   const t = useTranslations('Categories');
   const [isEditing, setIsEditing] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [limit, setLimit] = useState<LimitResult>(null);
 
   if (isEditing) {
     return (
-      <li className="flex items-center gap-3">
+      <li className="flex flex-wrap items-center gap-3">
         <CategorySelectionCheckbox category={category} className="shrink-0" />
         <form
           className="flex flex-1 items-center gap-2"
           action={(formData: FormData) => {
             startTransition(async () => {
-              await renameCategoryAction(category.id, formData);
-              setIsEditing(false);
+              const refused = await renameCategoryAction(category.id, formData);
+              setLimit(refused);
+              if (!refused) setIsEditing(false);
             });
           }}
         >
@@ -34,6 +38,7 @@ export function CategoryRow({ category }: CategoryRowProps) {
             name="name"
             defaultValue={category.name}
             required
+            maxLength={LIMITS.titleLength}
             autoFocus
             aria-label={t('renameLabel', { category: category.name })}
           />
@@ -45,11 +50,15 @@ export function CategoryRow({ category }: CategoryRowProps) {
             variant="outline"
             size="sm"
             disabled={isPending}
-            onClick={() => setIsEditing(false)}
+            onClick={() => {
+              setLimit(null);
+              setIsEditing(false);
+            }}
           >
             {t('cancelButton')}
           </Button>
         </form>
+        <LimitMessage limit={limit} className="basis-full" />
       </li>
     );
   }

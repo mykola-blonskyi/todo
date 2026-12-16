@@ -3,6 +3,8 @@ import { Link } from '@shared/lib/i18n/navigation';
 import { cn } from '@shared/lib/utils';
 import { Button } from '@ui/components/button';
 import { Input } from '@ui/components/input';
+import { LimitForm } from '@ui/limit-message';
+import { LIMITS } from '@shared/lib/limits';
 import {
   createListAction,
   ListSelectionBar,
@@ -102,10 +104,14 @@ export function Contents({
           );
         })}
       </ul>
-      <form action={createListAction} className="mt-6 flex items-center gap-2">
+      <LimitForm
+        action={createListAction}
+        className="mt-6 flex items-center gap-2"
+      >
         <Input
           name="title"
           required
+          maxLength={LIMITS.titleLength}
           placeholder={t('newPage')}
           aria-label={tLists('createPlaceholder')}
           className="nb-hand h-8 border-0 border-b border-dashed bg-transparent px-0 text-xl shadow-none focus-visible:ring-0"
@@ -118,7 +124,7 @@ export function Contents({
         >
           {tLists('createButton')}
         </Button>
-      </form>
+      </LimitForm>
     </>
   );
 }

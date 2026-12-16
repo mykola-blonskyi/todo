@@ -5,6 +5,8 @@ import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/shared/ui/components/button';
 import { Checkbox } from '@/shared/ui/components/checkbox';
 import { Input } from '@/shared/ui/components/input';
+import { LimitMessage, type LimitResult } from '@/shared/ui/limit-message';
+import { LIMITS } from '@/shared/lib/limits';
 import { CommentThread, TaskCommentsToggle } from '@features/comments';
 import type { Task } from './types';
 
@@ -31,10 +33,10 @@ interface TaskRowProps {
     id: string,
     title: string,
     dueDate: string | null,
-  ) => Promise<void>;
+  ) => Promise<LimitResult>;
   onDelete: (id: string) => Promise<void>;
   onMove: (id: string, direction: 'up' | 'down') => Promise<void>;
-  onAddComment: (id: string, formData: FormData) => Promise<void>;
+  onAddComment: (id: string, formData: FormData) => Promise<LimitResult>;
 }
 
 export function TaskRow({
@@ -51,6 +53,7 @@ export function TaskRow({
   const [isEditing, setIsEditing] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [limit, setLimit] = useState<LimitResult>(null);
   const commentsId = `task-comments-${task.id}`;
 
   if (isEditing) {
@@ -62,12 +65,13 @@ export function TaskRow({
             const title = formData.get('title');
             const dueDate = formData.get('dueDate');
             startTransition(async () => {
-              await onUpdate(
+              const refused = await onUpdate(
                 task.id,
                 typeof title === 'string' ? title : task.title,
                 typeof dueDate === 'string' && dueDate ? dueDate : null,
               );
-              setIsEditing(false);
+              setLimit(refused);
+              if (!refused) setIsEditing(false);
             });
           }}
         >
@@ -75,6 +79,7 @@ export function TaskRow({
             name="title"
             defaultValue={task.title}
             required
+            maxLength={LIMITS.titleLength}
             aria-label={labels.editTitleLabel(task.title)}
             className="flex-1"
           />
@@ -93,11 +98,15 @@ export function TaskRow({
             variant="outline"
             size="sm"
             disabled={isPending}
-            onClick={() => setIsEditing(false)}
+            onClick={() => {
+              setLimit(null);
+              setIsEditing(false);
+            }}
           >
             {labels.cancelButton}
           </Button>
         </form>
+        <LimitMessage limit={limit} />
       </li>
     );
   }

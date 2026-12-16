@@ -3,6 +3,8 @@ import { Button } from '@ui/components/button';
 import { Input } from '@ui/components/input';
 import { Label } from '@ui/components/label';
 import { Badge } from '@ui/components/badge';
+import { LimitForm } from '@ui/limit-message';
+import { LIMITS } from '@shared/lib/limits';
 import { cn } from '@shared/lib/utils';
 import { formatOccurrenceDate } from '@shared/lib/dates';
 import { ShareSearch, CollaboratorsList } from '@features/list-sharing';
@@ -46,16 +48,17 @@ export function ListTitleForm({
   const t = useTranslations('Lists');
   const renameWithId = renameListAction.bind(null, list.id);
   return (
-    <form action={renameWithId} className={cn('flex gap-2', className)}>
+    <LimitForm action={renameWithId} className={cn('flex gap-2', className)}>
       <Input
         name="title"
         defaultValue={list.title}
         required
+        maxLength={LIMITS.titleLength}
         aria-label={t('titleLabel')}
         className={cn('text-xl font-semibold', inputClassName)}
       />
       <Button type="submit">{t('saveButton')}</Button>
-    </form>
+    </LimitForm>
   );
 }
 
@@ -161,15 +164,16 @@ export function TaskSection({
         </h2>
       ) : null}
 
-      <form action={createTaskWithId} className="flex gap-2">
+      <LimitForm action={createTaskWithId} className="flex gap-2">
         <Input
           name="title"
           placeholder={tTasks('createPlaceholder')}
           aria-label={tTasks('createPlaceholder')}
           required
+          maxLength={LIMITS.titleLength}
         />
         <Button type="submit">{tTasks('addButton')}</Button>
-      </form>
+      </LimitForm>
 
       {list.tasks.length === 0 ? (
         <p className="text-sm text-muted-foreground">{tTasks('emptyState')}</p>

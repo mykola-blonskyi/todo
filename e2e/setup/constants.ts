@@ -8,6 +8,9 @@ export const DATABASE_URL =
 // config launches and the token this suite mints with it.
 export const AUTH_SECRET = 'e2e-dummy-auth-secret-never-used-for-real-auth';
 
+// Same story: only needs to match between the two apps this config launches.
+export const BACKEND_SECRET = 'e2e-dummy-backend-secret-not-a-real-one-0001';
+
 export const E2E_USER = {
   id: '11111111-1111-4111-8111-111111111111',
   identitySub: 'e2e-identity-sub',

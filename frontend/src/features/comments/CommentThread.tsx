@@ -6,11 +6,13 @@ import { Button } from '@ui/components/button';
 import { Input } from '@ui/components/input';
 import { Label } from '@ui/components/label';
 import { formatRelativeDay } from '@shared/lib/dates';
+import { LIMITS } from '@shared/lib/limits';
+import { LimitMessage, type LimitResult } from '@ui/limit-message';
 import type { Comment } from './types';
 
 interface CommentThreadProps {
   comments: Comment[];
-  onSubmit: (formData: FormData) => Promise<void>;
+  onSubmit: (formData: FormData) => Promise<LimitResult>;
 }
 
 export function CommentThread({ comments, onSubmit }: CommentThreadProps) {
@@ -18,6 +20,7 @@ export function CommentThread({ comments, onSubmit }: CommentThreadProps) {
   const locale = useLocale();
   const [isPending, startTransition] = useTransition();
   const [posted, setPosted] = useState(0);
+  const [limit, setLimit] = useState<LimitResult>(null);
   const inputId = useId();
 
   return (
@@ -43,8 +46,9 @@ export function CommentThread({ comments, onSubmit }: CommentThreadProps) {
         className="flex gap-2"
         action={(formData: FormData) => {
           startTransition(async () => {
-            await onSubmit(formData);
-            setPosted((count) => count + 1);
+            const refused = await onSubmit(formData);
+            setLimit(refused);
+            if (!refused) setPosted((count) => count + 1);
           });
         }}
       >
@@ -56,12 +60,14 @@ export function CommentThread({ comments, onSubmit }: CommentThreadProps) {
           name="body"
           placeholder={t('addPlaceholder')}
           required
+          maxLength={LIMITS.commentLength}
           className="flex-1"
         />
         <Button type="submit" size="sm" disabled={isPending}>
           {t('addButton')}
         </Button>
       </form>
+      <LimitMessage limit={limit} />
       {/* Mounted whether or not there's anything to say: several screen
           readers skip a live region that appears together with its first
           message. A trailing zero-width space alternates so posting twice in
