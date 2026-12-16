@@ -373,7 +373,7 @@
     },
     "calendar": {
       "title": "Google Calendar, si lo quieres",
-      "body": "Opcional y unidireccional. Si lo conectas, todolist pide permiso a Google para crear, cambiar y eliminar solo los eventos que crea él mismo. Cuando pulsas Sincronizar en una lista, la añade como un único evento de día completo en su fecha límite, con las tareas como lista de verificación. Nunca lee tus otros eventos."
+      "body": "Opcional y unidireccional. Al conectarlo, das a todolist el permiso de Google para gestionar los eventos de tus calendarios, y todolist solo lo usa para crear, cambiar y eliminar los eventos que crea él mismo. Cuando pulsas Sincronizar en una lista, la añade como un único evento de día completo en su fecha límite, con las tareas como lista de verificación. Nunca lee tus otros eventos."
     },
     "footer": "todolist es un proyecto personal gratuito de Mykola Blonskyi."
   },
@@ -508,7 +508,7 @@
         {
           "title": "Google Calendar",
           "paragraphs": [
-            "Conectar Google Calendar es opcional. Cuando lo conectas, todolist pide a Google un único permiso, el ámbito calendar.events. todolist lo usa solo para crear, actualizar y eliminar los eventos que ha creado él mismo en tu calendario principal. Nunca lee, enumera ni cambia ningún otro evento, y no accede a ningún otro dato de Google.",
+            "Conectar Google Calendar es opcional. Cuando lo conectas, todolist pide a Google un único permiso, el ámbito calendar.events, que Google describe como acceso para ver y editar los eventos de todos tus calendarios. todolist lo usa solo para crear, actualizar y eliminar los eventos que ha creado él mismo en tu calendario principal. Nunca lee, enumera ni cambia ningún otro evento, y no accede a ningún otro dato de Google.",
             "Cómo se usa: cuando pulsas Sincronizar en una lista que tiene fecha límite, todolist crea o actualiza un único evento de día completo en esa fecha, con el título de la lista y sus tareas como lista de verificación. Nada se sincroniza automáticamente y no se lee nada de vuelta desde tu calendario. Cuando se elimina la lista, cuando la abandonas o te quitan de ella, o cuando eliminas tu cuenta, todolist también intenta eliminar el evento correspondiente.",
             "Cómo se almacena: los tokens de acceso y de actualización que Google da a todolist se cifran con AES-256-GCM antes de guardarse en la base de datos de todolist, junto con los identificadores de los eventos que todolist creó. Permanecen en el servidor descrito arriba.",
             "Cómo se comparte: los datos de usuario de Google no se comparten con nadie, no se venden, no se usan para publicidad y no se usan para entrenar modelos de IA o de aprendizaje automático. Ninguna persona los lee salvo que tú nos lo pidas, sea necesario por seguridad o lo exija la ley.",

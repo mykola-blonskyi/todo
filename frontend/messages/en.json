@@ -373,7 +373,7 @@
     },
     "calendar": {
       "title": "Google Calendar, if you want it",
-      "body": "Optional and one-way. If you connect it, todolist asks Google for permission to create, change and delete only the events it makes. When you press Sync on a list, it adds the list as one all-day event on its due date, with the tasks as a checklist. It never reads your other events."
+      "body": "Optional and one-way. Connecting it gives todolist Google's permission to manage events in your calendars, and todolist uses it only to create, update and delete the events it makes itself. When you press Sync on a list, it adds the list as one all-day event on its due date, with the tasks as a checklist. It never reads your other events."
     },
     "footer": "todolist is a free personal project by Mykola Blonskyi."
   },
@@ -508,7 +508,7 @@
         {
           "title": "Google Calendar",
           "paragraphs": [
-            "Connecting Google Calendar is optional. When you connect it, todolist asks Google for one permission, the calendar.events scope. todolist uses it only to create, update and delete the events it created itself in your primary calendar. It never reads, lists or changes any other event, and it does not access any other Google data.",
+            "Connecting Google Calendar is optional. When you connect it, todolist asks Google for one permission, the calendar.events scope, which Google describes as access to view and edit events on all your calendars. todolist uses it only to create, update and delete the events it created itself in your primary calendar. It never reads, lists or changes any other event, and it does not access any other Google data.",
             "How it is used: when you press Sync on a list that has a due date, todolist creates or updates one all-day event on that date, containing the list's title and its tasks as a checklist. Nothing syncs automatically, and nothing is read back from your calendar. When the list is deleted, when you leave it or are removed from it, or when you delete your account, todolist also tries to delete the matching event.",
             "How it is stored: the access and refresh tokens Google gives todolist are encrypted with AES-256-GCM before they are saved in todolist's database, together with the identifiers of the events todolist created. They stay on the server described above.",
             "How it is shared: Google user data is not shared with anyone, not sold, not used for advertising, and not used to train AI or machine learning models. No person reads it unless you ask us to, it is needed for security, or the law requires it.",

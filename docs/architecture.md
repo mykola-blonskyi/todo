@@ -198,6 +198,14 @@ Secrets Management:
 
 ---
 
+## Backups
+
+- The app runs on a Hetzner VPS. Its database is in the shared Postgres instance, whose daily dump
+  keeps the last 14 days on the same host (ADR-019). The Privacy Policy states both, so a change to
+  either changes that page too.
+
+---
+
 ## Observability
 
 Logging:
