@@ -63,6 +63,8 @@ the end of step 6: the old backend refuses to start without them, so a rollback 
 
 ## 3. Merge and verify the deploy
 
+Done on 2026-12-16 with #150: both migrations applied, public pages open, the owner signed in.
+
 1. Merge `epic/public-launch` into `main`. CI deploys it, and the backend runs both migrations
    before it starts.
 2. Check the migrations. Expect `20261216150000_deleted_accounts` and
@@ -84,44 +86,23 @@ Nobody new can sign up yet: login still runs `todolist` closed.
 
 ## 4. Open registration at login
 
-`register-client` overwrites every field of the `todolist` row in login's `clients` table. Members,
-IdP sessions and refresh tokens are untouched (checked locally: same rows before and after). So
-first read the row, and pass every field back unchanged. Run against the `login` database:
+Run against the `login` database. login reads the flag at every sign-in, so nothing restarts. Done
+in production on 2026-12-16; no other field or client changed.
 
 ```sql
-SELECT client_id, name, redirect_uris, post_logout_redirect_uris, scopes, kind, open_registration
-FROM clients WHERE client_id = 'todolist';
+UPDATE clients SET open_registration = true WHERE client_id = 'todolist';
 ```
 
-Then run the running login image's own `register-client`, inside the login container's network.
-Put the values in a file readable only by you, so the secret stays out of shell history. Not run
-in production. The same command ran locally against a copy of login's `main`.
-
-```sh
-umask 077; cat > /tmp/todolist-client.env <<'EOF'
-DATABASE_URL=<login's DATABASE_URL, from its Coolify resource>
-REGISTER_CLIENT_ID=todolist
-REGISTER_CLIENT_NAME=<name, as in the row>
-REGISTER_CLIENT_SECRET=<todolist's OIDC_CLIENT_SECRET, from Coolify>
-REGISTER_REDIRECT_URIS=https://todo.blonskyi.dev/api/auth/callback/login
-REGISTER_POST_LOGOUT_REDIRECT_URIS=<post_logout_redirect_uris, comma-separated, or empty>
-REGISTER_SCOPES=<scopes, comma-separated>
-REGISTER_KIND=<kind>
-REGISTER_OPEN_REGISTRATION=true
-EOF
-docker run --rm --network container:<login container> --env-file /tmp/todolist-client.env \
-  "$(docker inspect --format '{{.Config.Image}}' <login container>)" register-client
-rm /tmp/todolist-client.env
-```
-
-The secret must be the one todolist already uses. login stores only its hash, so any other value
-breaks every sign-in until `OIDC_CLIENT_SECRET` matches it. The log line ends with
-`"open_registration":true`. Run the SELECT again: only `open_registration` should differ.
+ADR-019 names `register-client` for this. It was not used because it overwrites every field of the
+row, including the secret hash, and a wrong secret breaks every sign-in. For the same reason, any
+later `register-client` run for `todolist` needs `REGISTER_OPEN_REGISTRATION=true`, or it closes
+registration again.
 
 ## 5. Demo account
 
 Set `DEMO_ENABLED=true` on the todolist resource, one entry for both services, and redeploy. The
-backend creates the demo row at boot. Then, signed out:
+backend creates the demo row at boot. Done in production on 2026-12-16: steps 1 and 2 work there.
+Then, signed out:
 
 1. On the home page, press **Try the demo**. A banner says the account is shared.
 2. Open a List and add a Task. There is no invite form, and Settings says Calendar and deletion
@@ -207,7 +188,7 @@ ALTER TABLE "template_collaborators" ALTER COLUMN "invitedEmail" SET NOT NULL;
 COMMIT;
 ```
 
-**Step 4, open registration.** Run the same command with `REGISTER_OPEN_REGISTRATION` removed.
+**Step 4, open registration.** Run the same `UPDATE` with `false`.
 Checked locally: a `pending` user is then stopped at login's "Awaiting approval" page, even one who
 already holds a `todolist` grant. A session they already have in todolist lasts until it expires,
 at most 24 hours. Their rows stay.
