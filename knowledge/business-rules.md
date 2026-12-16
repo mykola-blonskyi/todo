@@ -405,9 +405,19 @@ those shared with others), ListTemplates, Categories, every Comment they wrote a
 ListShares, and their GoogleCalendarConnection after revoking it at Google. Before confirming, they
 are told how many Lists other people will lose.
 
-Calendar events are cleaned up as in Rule 10, best-effort, before the rows go. A Google failure
-never blocks the deletion. Their login account is shared with other projects and is not deleted;
-signing in again starts an empty account.
+The count is of Lists they own that someone has accepted; a List whose invitations are all still
+pending is not counted. Invitation stubs (Rule 4) left with no invitation go too.
+
+All rows go in one transaction, so a failure leaves everything. Calendar events are cleaned up as in
+Rule 10, best-effort, right after the rows go and outside the request, from a copy taken inside the
+transaction: the events of the deleted Lists for every User who synced them, the User's own events
+on other people's Lists, then their grant is revoked. A Google failure never blocks the deletion,
+and a slow Google never holds the request.
+
+Their login account is shared with other projects and is not deleted; signing in again starts an
+empty account. A session that began before the deletion, open in another tab or browser, is refused
+and cannot recreate the account: the backend keeps the login identifier and deletion time for two
+days, longer than a session lives. Afterwards the address is like any unregistered one.
 
 ---
 

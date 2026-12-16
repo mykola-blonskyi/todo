@@ -46,7 +46,9 @@ Relationships:
 - 1:N with **InvitationSend** (as sender)
 
 Row is created lazily: on first sign-in (from the validated session claims) or, earlier, as a stub
-when an Owner invites its address (business-rules.md Rule 4, ADR-019 in
+when an Owner invites its address. Deleted with everything it owns by the User themself (Rule 31);
+the foreign keys to `users` are RESTRICT, so the deletion removes each kind of row explicitly in one
+transaction (business-rules.md Rule 4, ADR-019 in
 [docs/decisions.md](../docs/decisions.md)).
 
 ---
@@ -306,3 +308,17 @@ Fields:
 
 Relationships:
 - 1:1 with **User**
+
+---
+
+### DeletedAccount
+
+Responsibilities:
+- Tombstone of a deleted account (business-rules.md Rule 31). A session cookie outlives the User
+  row, so a request whose session signed in before `deletedAt` is refused rather than recreating
+  the User; a later sign-in passes and starts an empty account. Pruned daily once older than two
+  days, which is longer than a session can live.
+
+Fields:
+- `identitySub` (primary key, login's `sub`; not a FK, the User row is gone)
+- `deletedAt`
