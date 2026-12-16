@@ -17,7 +17,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
-import { UsersService } from './users/users.service';
+import { AccountDeletedException, UsersService } from './users/users.service';
 import { TasksModule } from './tasks/tasks.module';
 import { TasksService } from './tasks/tasks.service';
 import { ListsModule } from './lists/lists.module';
@@ -30,6 +30,7 @@ import { OccurrencesModule } from './occurrences/occurrences.module';
 import { CommentsModule } from './comments/comments.module';
 import { CommentsService } from './comments/comments.service';
 import { GoogleCalendarModule } from './google-calendar/google-calendar.module';
+import { AccountModule } from './account/account.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ListCategoryAssignmentsModule } from './list-category-assignments/list-category-assignments.module';
 import { ListCategoryAssignmentsService } from './list-category-assignments/list-category-assignments.service';
@@ -131,6 +132,16 @@ const CLIENT_FAULT_CODES = new Set([
             };
           }
 
+          if (originalError instanceof AccountDeletedException) {
+            return {
+              ...formattedError,
+              extensions: {
+                ...formattedError.extensions,
+                code: 'ACCOUNT_DELETED',
+              },
+            };
+          }
+
           if (originalError instanceof ThrottlerException) {
             return {
               ...formattedError,
@@ -180,6 +191,7 @@ const CLIENT_FAULT_CODES = new Set([
     OccurrencesModule,
     CommentsModule,
     GoogleCalendarModule,
+    AccountModule,
     CategoriesModule,
     ListCategoryAssignmentsModule,
   ],

@@ -38,6 +38,9 @@ export async function signIn(
       userId: user.identitySub,
       email: user.email,
       name: user.name,
+      // What jwtCallback stamps on a real sign-in; the backend refuses a
+      // session older than its account's deletion (Rule 31).
+      signedInAt: Date.now(),
     },
     secret: AUTH_SECRET,
     // getToken() derives its decryption key from secret + salt and defaults

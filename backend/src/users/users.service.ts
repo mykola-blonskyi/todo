@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Identity } from '../identity/identity.types';
 import {
@@ -9,6 +14,13 @@ import {
   UserPalette,
   UserTheme,
 } from '@prisma/client';
+
+// AppModule's formatError turns this into extensions.code ACCOUNT_DELETED.
+export class AccountDeletedException extends UnauthorizedException {
+  constructor() {
+    super('This account was deleted');
+  }
+}
 
 @Injectable()
 export class UsersService {
@@ -50,12 +62,22 @@ export class UsersService {
     email,
     name,
     image,
+    signedInAt,
   }: Identity): Promise<User> {
     const bySub = await this.prisma.user.findUnique({
       where: { identitySub },
     });
     if (bySub) {
       return this.refreshProfile(bySub, { email, name, image });
+    }
+
+    // A session that began before its account was deleted, still open in
+    // another tab or browser, must not bring the account back (Rule 31).
+    const deleted = await this.prisma.deletedAccount.findUnique({
+      where: { identitySub },
+    });
+    if (deleted && !(signedInAt && signedInAt > deleted.deletedAt)) {
+      throw new AccountDeletedException();
     }
 
     // Atomic, so of several first requests at once exactly one claims the

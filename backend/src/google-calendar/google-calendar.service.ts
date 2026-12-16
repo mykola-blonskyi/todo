@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
+import { GoogleCalendarConnection } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { decryptToken, encryptToken } from './token-encryption';
 import { GoogleGrantRevokedError } from './google-calendar.errors';
@@ -79,17 +80,34 @@ export class GoogleCalendarService {
       return true;
     }
 
+    await this.revoke(connection);
+    await this.prisma.googleCalendarConnection.delete({ where: { userId } });
+    return true;
+  }
+
+  // Best-effort: logs a refusal instead of throwing, since the caller drops
+  // the tokens either way (Rules 27 and 31).
+  async revoke(connection: GoogleCalendarConnection): Promise<void> {
     try {
       await this.revokeRefreshToken(decryptToken(connection.refreshToken));
     } catch (error) {
       this.logger.error(
-        `Failed to revoke the Google Calendar grant for user ${userId} - deleting the local tokens anyway`,
+        `Failed to revoke the Google Calendar grant for user ${connection.userId} - deleting the local tokens anyway`,
         error instanceof Error ? error.stack : error,
       );
     }
+  }
 
-    await this.prisma.googleCalendarConnection.delete({ where: { userId } });
-    return true;
+  // For account deletion (Rule 31), which works from a copy of the row
+  // because the row itself is already gone: nothing is stored back.
+  async accessTokenFrom(connection: GoogleCalendarConnection): Promise<string> {
+    if (connection.expiresAt.getTime() > Date.now() + EXPIRY_SKEW_MS) {
+      return decryptToken(connection.accessToken);
+    }
+    const refreshed = await this.refreshAccessToken(
+      decryptToken(connection.refreshToken),
+    );
+    return refreshed.access_token;
   }
 
   async isConnected(userId: string): Promise<boolean> {

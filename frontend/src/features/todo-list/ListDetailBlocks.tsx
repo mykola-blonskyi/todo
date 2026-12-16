@@ -26,7 +26,7 @@ import {
   deleteTaskAction,
   moveTaskAction,
 } from './actions';
-import { DeleteListButton } from './DeleteListButton';
+import { ConfirmButton } from '@ui/confirm-button';
 import { TaskRow } from './TaskRow';
 import { CategoryAssign } from './CategoryAssign';
 import type { ListDetailData } from './types';
@@ -270,7 +270,7 @@ export function DeleteListControl({ list, className }: BlockProps) {
   const deleteWithId = deleteListAction.bind(null, list.id);
   return (
     <div className={className}>
-      <DeleteListButton
+      <ConfirmButton
         action={deleteWithId}
         label={t('deleteButton')}
         confirmMessage={t('deleteConfirm')}

@@ -3,6 +3,9 @@ import type { JWT } from 'next-auth/jwt';
 declare module 'next-auth/jwt' {
   interface JWT {
     userId?: string;
+    // Epoch ms of the real sign-in that issued this session. The backend
+    // refuses a session older than its account's deletion (Rule 31).
+    signedInAt?: number;
   }
 }
 
@@ -18,6 +21,9 @@ export function jwtCallback({
 }): JWT {
   if (profile?.sub) {
     token.userId = profile.sub as string;
+  }
+  if (profile) {
+    token.signedInAt = Date.now();
   }
   return token;
 }

@@ -7,4 +7,8 @@
 // header carries no `Domain`, and the parser keeps the first of two identical
 // names, so a same-named cookie would silently shadow this app's.
 export const SESSION_COOKIE_NAME = 'todolist.session-token';
+// 24h, matching login's own IdP session and refresh-token TTLs. Absolute from
+// sign-in (identity.ts), though Auth.js re-issues the JWT with a fresh expiry:
+// the backend forgets a deleted account after two days (Rule 31).
+export const SESSION_MAX_AGE_S = 60 * 60 * 24;
 export const SESSION_COOKIE_SECURE = process.env.NODE_ENV === 'production';

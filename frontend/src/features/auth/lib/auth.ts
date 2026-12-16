@@ -1,6 +1,10 @@
 import NextAuth from 'next-auth';
 import { jwtCallback } from './jwt-callback';
-import { SESSION_COOKIE_NAME, SESSION_COOKIE_SECURE } from './session-cookie';
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_COOKIE_SECURE,
+  SESSION_MAX_AGE_S,
+} from './session-cookie';
 
 // No database adapter: todolist keeps its own Prisma User shadow table, so
 // there's no Auth.js-managed accounts table to link against either
@@ -35,10 +39,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   session: {
     strategy: 'jwt',
-    // 24h, matching login's own IdP session and refresh-token TTLs. True
-    // per-request revocation would need login's RFC 7662 introspection
+    // True per-request revocation would need login's RFC 7662 introspection
     // endpoint (its ADR-006, opt-in per client) - deferred, not enabled here.
-    maxAge: 60 * 60 * 24,
+    maxAge: SESSION_MAX_AGE_S,
   },
   cookies: {
     sessionToken: {

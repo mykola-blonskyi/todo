@@ -47,4 +47,22 @@ describe('getIdentity', () => {
       await getIdentity(new NextRequest('http://localhost:3000/')),
     ).toBeNull();
   });
+
+  it('ends a session 24 hours after its sign-in, however often it was re-issued', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const request = new NextRequest('http://localhost:3000/');
+    const token = { userId: 'login-user-1', email: 'user@example.com' };
+
+    getTokenMock.mockResolvedValue({
+      ...token,
+      signedInAt: Date.now() - day - 1,
+    });
+    expect(await getIdentity(request)).toBeNull();
+
+    getTokenMock.mockResolvedValue({
+      ...token,
+      signedInAt: Date.now() - day + 60_000,
+    });
+    expect(await getIdentity(request)).not.toBeNull();
+  });
 });

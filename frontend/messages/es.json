@@ -47,7 +47,10 @@
     "notAvailable": "Conectar Google Calendar aún no está disponible. Se abrirá para todos cuando Google termine de revisar todolist.",
     "appearanceTitle": "Apariencia",
     "accountTitle": "Cuenta",
-    "signedInAs": "Sesión iniciada como {email}"
+    "signedInAs": "Sesión iniciada como {email}",
+    "deleteAccountButton": "Eliminar cuenta",
+    "deleteAccountExplanation": "Al eliminar tu cuenta se borran tus listas, plantillas, categorías, comentarios y la conexión con Google Calendar. {count, plural, =0 {No compartes ninguna de tus listas con nadie.} one {Las personas con las que compartes listas perderán # lista compartida.} other {Las personas con las que compartes listas perderán # listas compartidas.}} Esta acción no se puede deshacer.",
+    "deleteAccountConfirm": "{count, plural, =0 {¿Eliminar tu cuenta y todo su contenido? Esta acción no se puede deshacer.} one {¿Eliminar tu cuenta y todo su contenido? Otras personas perderán # lista compartida. Esta acción no se puede deshacer.} other {¿Eliminar tu cuenta y todo su contenido? Otras personas perderán # listas compartidas. Esta acción no se puede deshacer.}}"
   },
   "Error": {
     "title": "Algo ha salido mal",
@@ -357,6 +360,7 @@
     "tagline": "Listas de tareas que puedes compartir, repetir y llevar a tu calendario.",
     "intro": "todolist es una app web gratuita y sencilla para listas de tareas. Crea una lista para lo que sea, compártela con las personas con las que planificas, deja que las listas que repites cada semana se creen solas y, si quieres, lleva la fecha límite de una lista a tu Google Calendar.",
     "signInHeading": "Iniciar sesión",
+    "accountDeleted": "Tu cuenta se ha eliminado.",
     "featuresHeading": "Qué hace",
     "lists": {
       "title": "Listas y tareas",
@@ -494,7 +498,7 @@
         {
           "title": "Eliminar tu cuenta",
           "paragraphs": [
-            "Puedes eliminar tu cuenta en Ajustes. La eliminación es inmediata y no se puede deshacer. Elimina tus listas (incluidas las compartidas con otras personas), tus plantillas y categorías, todos los comentarios que escribiste, tus invitaciones y tu conexión con Google Calendar. Tu cuenta en login.blonskyi.dev se comparte con otras apps y todolist no la elimina."
+            "Puedes eliminar tu cuenta en Ajustes. La eliminación es inmediata y no se puede deshacer. Elimina tus listas (incluidas las compartidas con otras personas), tus plantillas y categorías, todos los comentarios que escribiste, tus invitaciones y tu conexión con Google Calendar. Tu cuenta en login.blonskyi.dev se comparte con otras apps y todolist no la elimina. Justo después de la eliminación, todolist elimina los eventos de Google Calendar que creó para las listas eliminadas, en la medida en que Google lo permita. Durante un máximo de tres días, todolist conserva solo el identificador de tu cuenta de inicio de sesión y la hora de la eliminación, para que una sesión abierta en otro navegador no pueda volver a crear la cuenta."
           ]
         },
         {

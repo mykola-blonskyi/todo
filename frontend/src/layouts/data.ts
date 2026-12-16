@@ -1,5 +1,7 @@
 import { cache } from 'react';
-import { graphqlFetch } from '@shared/lib/graphql-client';
+import { redirect } from 'next/navigation';
+import { getLocale } from 'next-intl/server';
+import { graphqlFetch, isAccountDeleted } from '@shared/lib/graphql-client';
 import type { Category } from '@features/categories';
 import type { PendingInvite } from '@features/list-sharing';
 import type { ListTemplate } from '@features/list-templates';
@@ -9,6 +11,16 @@ import type {
   NavData,
   TemplateOverview,
 } from './types';
+
+// A session from before its account was deleted, still open in another
+// browser (Rule 31). The route re-checks before it ends the session, so a GET
+// to it alone never signs anyone out.
+async function leaveIfAccountDeleted(error: unknown): Promise<never> {
+  if (isAccountDeleted(error)) {
+    redirect(`/api/account-deleted?locale=${await getLocale()}`);
+  }
+  throw error;
+}
 
 // Server Components only. One GraphQL round-trip per request for everything
 // the shell navigation AND the overview page need - React's per-request
@@ -44,7 +56,7 @@ export const fetchNavData = cache(async (): Promise<NavData> => {
       myCategories { id name createdAt }
       myListTemplates { id title status }
     }`,
-  );
+  ).catch(leaveIfAccountDeleted);
 
   return {
     user: data.me,
