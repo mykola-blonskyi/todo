@@ -379,10 +379,13 @@ whichever way the connection ends.
 | List, Task, ListTemplate and Category title | 200 characters |
 | Comment | 2000 characters |
 | Tasks per List, and checklist entries per ListTemplate | 500 |
-| Lists owned per User, archived included | 200 |
+| Lists owned per User, archived ones not counted | 200 |
 | ListTemplates owned per User | 50 |
 | Invitations sent per User | 20 per rolling 24 hours |
 | Requests per User | 300 per minute |
+
+Archived Lists (Rule 28) do not count, so a ListTemplate whose Lists get finished never fills the cap
+by itself. Unfinished ones are never archived and do count. Restoring an archived List always works.
 
 A limit stops new content. Content that already exceeds one stays readable, editable down and
 deletable. A ListTemplate whose owner is at the List limit spawns nothing until there is room, and
