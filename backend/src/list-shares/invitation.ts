@@ -73,6 +73,12 @@ export async function inviteByEmail(
     throw new BadRequestException('That is not a valid email address');
   }
   const email = parsed.data;
+  // Reserved for addresses that cannot exist (RFC 2606), the demo account's
+  // among them: refusing the whole TLD keeps the demo uninvitable without
+  // answering differently for its address (Rules 4, 32).
+  if (email.endsWith('.invalid')) {
+    throw new BadRequestException('That is not a valid email address');
+  }
   if (email === sender.email) {
     throw new BadRequestException('You cannot invite yourself');
   }

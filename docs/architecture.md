@@ -69,6 +69,10 @@ Stack: NestJS, `@nestjs/graphql` (code-first driver), Prisma ORM, PostgreSQL
 Dependencies: PostgreSQL (`todo` database, dedicated `todo_app` role — see [ADR-002](decisions.md)),
 Google Calendar API
 
+Scheduled jobs (`@nestjs/schedule`, in-process): Occurrence spawn every 6 hours, stale template List
+archive daily at 04:00, and the demo reset daily at 03:00 UTC (`DemoService`, Rule 32). The demo
+reset also runs at boot when the demo row does not exist yet.
+
 **Not publicly reachable.** No subdomain, no public DNS entry, no CORS config. Only the frontend
 container can reach it, over Coolify's private `coolify` Docker network — see
 [ADR-003](decisions.md).
@@ -123,6 +127,13 @@ User → todo.blonskyi.dev → frontend middleware (proxy.ts)
   — login has already checked the user is not blocked and recorded the todolist client_members
   grant before issuing a token
   at all, so no separate access-gate call is needed (ADR-016)
+
+Demo account (Rule 32, only while `DEMO_ENABLED=true` on both apps): the "Try the demo" form on the
+sign-in and home pages POSTs to /api/auth/callback/demo, an Auth.js Credentials provider that reads
+nothing from the request and returns the fixed demo identity (`todolist-demo`). login is never
+contacted. From there it is an ordinary session. The backend's `parseIdentity` pins the demo's email,
+refuses it while the demo is off, and refuses any other identity carrying the demo's address;
+`@NotForDemo()` operations (invitations, Calendar connect and sync) answer FORBIDDEN to it.
 
 The identity headers exist only on the hop from the frontend server to the backend. They are never
 read off an inbound request: the proxy used to stamp them onto the request it forwarded, which made
@@ -222,7 +233,7 @@ Limits (business-rules.md Rule 30, numbers in `backend/src/limits.ts` and
 - Throttling is `@nestjs/throttler`, 300 per minute per User, keyed on the identity the frontend
   forwards, never the IP (every request comes from the frontend container). It counts top-level
   GraphQL fields, not HTTP requests, so aliasing a mutation many times in one request costs as many
-  units as sending it many times
+  units as sending it many times. All demo visitors are one User, so they share one budget (Rule 32)
 - One request is bounded otherwise too: batched (array) bodies are refused, an operation may select
   at most 1000 fields with fragments expanded (nested aliases are the only amplifier, the schema has
   no cycles), the JSON body limit is Nest's default 100kb, and a bulk delete takes at most 500 ids

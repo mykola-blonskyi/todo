@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { cn } from '@shared/lib/utils';
 import { TemplateForm } from './TemplateForm';
+import { NotForDemo } from '@/shared/ui/demo';
 import { InviteByEmailForm } from '@features/list-sharing';
 import { TemplateCollaboratorsList } from './TemplateCollaboratorsList';
 import {
@@ -72,9 +73,11 @@ export function TemplateEditor({
         <h2 className="text-sm font-medium text-muted-foreground">
           {t('collaboratorsTitle')}
         </h2>
-        <InviteByEmailForm
-          invite={inviteToTemplateAction.bind(null, template.id)}
-        />
+        <NotForDemo reason="sharing">
+          <InviteByEmailForm
+            invite={inviteToTemplateAction.bind(null, template.id)}
+          />
+        </NotForDemo>
       </section>
       <TemplateCollaboratorsList
         templateId={template.id}

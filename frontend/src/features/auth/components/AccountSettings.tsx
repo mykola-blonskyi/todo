@@ -3,6 +3,7 @@ import { cn } from '@shared/lib/utils';
 import { LegalLinks } from '@features/public-pages/LegalLinks';
 import { LoginSignOutButton } from './LoginSignOutButton';
 import { DeleteAccount } from './DeleteAccount';
+import { NotForDemo } from '@/shared/ui/demo';
 
 interface AccountSettingsProps {
   locale: string;
@@ -30,7 +31,9 @@ export function AccountSettings({
         </div>
         <LoginSignOutButton locale={locale} />
       </div>
-      <DeleteAccount locale={locale} />
+      <NotForDemo reason="deletion">
+        <DeleteAccount locale={locale} />
+      </NotForDemo>
     </div>
   );
 }

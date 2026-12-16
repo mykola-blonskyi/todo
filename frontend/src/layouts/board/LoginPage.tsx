@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { LoginSignInButton } from '@features/auth/components/LoginSignInButton';
+import { demoEnabled } from '@shared/lib/demo';
 import type { LoginPageProps } from '../types';
 
 // Sign-in as a lone card on an otherwise empty board - three ghost columns
@@ -27,7 +28,7 @@ export function LoginPage({ callbackUrl }: LoginPageProps) {
         <p className="mb-6 mt-1 text-sm text-muted-foreground">
           {t('subtitle')}
         </p>
-        <LoginSignInButton callbackUrl={callbackUrl} />
+        <LoginSignInButton callbackUrl={callbackUrl} demo={demoEnabled()} />
       </div>
     </main>
   );

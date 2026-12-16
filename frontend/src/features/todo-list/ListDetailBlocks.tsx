@@ -7,6 +7,7 @@ import { LimitForm } from '@ui/limit-message';
 import { LIMITS } from '@shared/lib/limits';
 import { cn } from '@shared/lib/utils';
 import { formatOccurrenceDate } from '@shared/lib/dates';
+import { NotForDemo } from '@/shared/ui/demo';
 import { InviteByEmailForm, CollaboratorsList } from '@features/list-sharing';
 import { inviteToListAction } from '@features/list-sharing/actions';
 import {
@@ -148,8 +149,6 @@ export function TaskSection({
     moveUp: tTasks('moveUp'),
     moveDown: tTasks('moveDown'),
     dueDateLabel: tTasks('dueDateLabel'),
-    editTitleLabel: (title: string) => tTasks('editTitleLabel', { title }),
-    editDueDateLabel: (title: string) => tTasks('editDueDateLabel', { title }),
   };
 
   return (
@@ -251,7 +250,11 @@ export function ListSharingSection({
               {tSharing('title')}
             </h2>
           ) : null}
-          <InviteByEmailForm invite={inviteToListAction.bind(null, list.id)} />
+          <NotForDemo reason="sharing">
+            <InviteByEmailForm
+              invite={inviteToListAction.bind(null, list.id)}
+            />
+          </NotForDemo>
         </section>
       ) : null}
       <CollaboratorsList

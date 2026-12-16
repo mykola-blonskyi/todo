@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { LoginSignInButton } from '@features/auth/components/LoginSignInButton';
+import { demoEnabled } from '@shared/lib/demo';
 import type { LoginPageProps } from '../types';
 
 // A login prompt: the banner, a couple of "system" lines, one action.
@@ -23,7 +24,7 @@ export function LoginPage({ callbackUrl }: LoginPageProps) {
           <span className="text-primary">$</span> {t('title').toLowerCase()} →
           login.blonskyi.dev
         </p>
-        <LoginSignInButton callbackUrl={callbackUrl} />
+        <LoginSignInButton callbackUrl={callbackUrl} demo={demoEnabled()} />
       </div>
     </main>
   );

@@ -33,6 +33,16 @@ describe('jwtCallback', () => {
     expect(result.userId).toBeUndefined();
   });
 
+  it('gives a demo sign-in the demo identity, whatever the provider returned', () => {
+    const result = jwtCallback({
+      token: { email: 'demo@todolist.invalid' },
+      account: { provider: 'demo' },
+    });
+
+    expect(result.userId).toBe('todolist-demo');
+    expect(result.signedInAt).toBeGreaterThan(0);
+  });
+
   it('stamps signedInAt on a real sign-in', () => {
     vi.useFakeTimers({ now: 1_700_000_000_000 });
 

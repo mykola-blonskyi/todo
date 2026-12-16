@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/shared/ui/components/button';
 import { Checkbox } from '@/shared/ui/components/checkbox';
@@ -19,8 +20,6 @@ interface TaskRowLabels {
   moveUp: string;
   moveDown: string;
   dueDateLabel: string;
-  editTitleLabel: (title: string) => string;
-  editDueDateLabel: (title: string) => string;
 }
 
 interface TaskRowProps {
@@ -50,6 +49,7 @@ export function TaskRow({
   onMove,
   onAddComment,
 }: TaskRowProps) {
+  const tTasks = useTranslations('Tasks');
   const [isEditing, setIsEditing] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -80,14 +80,14 @@ export function TaskRow({
             defaultValue={task.title}
             required
             maxLength={LIMITS.titleLength}
-            aria-label={labels.editTitleLabel(task.title)}
+            aria-label={tTasks('editTitleLabel', { title: task.title })}
             className="flex-1"
           />
           <Input
             name="dueDate"
             type="date"
             defaultValue={task.dueDate ? task.dueDate.slice(0, 10) : ''}
-            aria-label={labels.editDueDateLabel(task.title)}
+            aria-label={tTasks('editDueDateLabel', { title: task.title })}
             className="w-40"
           />
           <Button type="submit" size="sm" disabled={isPending}>

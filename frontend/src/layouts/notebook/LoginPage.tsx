@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { LoginSignInButton } from '@features/auth/components/LoginSignInButton';
+import { demoEnabled } from '@shared/lib/demo';
 import type { LoginPageProps } from '../types';
 
 // The closed notebook: a cover with an elastic band and a paper label.
@@ -22,7 +23,7 @@ export function LoginPage({ callbackUrl }: LoginPageProps) {
           <p className="mb-4 mt-1 text-sm leading-6 text-muted-foreground">
             {t('subtitle')}
           </p>
-          <LoginSignInButton callbackUrl={callbackUrl} />
+          <LoginSignInButton callbackUrl={callbackUrl} demo={demoEnabled()} />
         </div>
       </div>
     </main>

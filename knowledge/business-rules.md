@@ -428,6 +428,19 @@ Anyone can enter the demo account without signing in to login. Its content is wr
 to its seed every night at 03:00 UTC. It cannot invite or be invited, connect or sync Google
 Calendar, or delete the account. The backend enforces this, not only the UI.
 
+- The demo is off unless `DEMO_ENABLED=true` is set on both apps. Turning it off ends open demo
+  sessions on their next request.
+- Only the server names the demo identity: Auth.js's `demo` provider reads nothing from the request,
+  and the backend fixes the demo's email itself. No other identity may carry the demo's address, so
+  no real sign-in can claim or resolve to the demo row.
+- Every `.invalid` address is refused as not valid when invited, the demo's among them, so an
+  invitation to it leads nowhere and answers like any other `.invalid` address (Rule 4).
+- The reset replaces everything the demo owns (Lists, templates, categories, preferences) with the
+  same English sample content in one transaction. It never touches another User's rows.
+- The demo is one User, so its visitors share Rule 30's 300 requests a minute. One visitor can use
+  that budget up for everyone for a minute at a time. That is accepted: anyone can already empty
+  the demo, and the nightly reset repairs both.
+
 ---
 
 ## Rule 33 — New Calendar connections wait for Google's verification

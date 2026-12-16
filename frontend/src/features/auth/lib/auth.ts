@@ -1,4 +1,6 @@
 import NextAuth from 'next-auth';
+import Credentials from 'next-auth/providers/credentials';
+import { DEMO_EMAIL, DEMO_IDENTITY_SUB, demoEnabled } from '@shared/lib/demo';
 import { jwtCallback } from './jwt-callback';
 import {
   SESSION_COOKIE_NAME,
@@ -36,6 +38,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         };
       },
     },
+    // The shared demo account (Rule 32), mounted at /api/auth/callback/demo;
+    // login is never contacted. It reads nothing from the request, so no
+    // visitor can name another identity. jwt-callback.ts takes the sub from
+    // this provider's id.
+    Credentials({
+      id: 'demo',
+      credentials: {},
+      authorize: () =>
+        demoEnabled()
+          ? { id: DEMO_IDENTITY_SUB, email: DEMO_EMAIL, name: 'Demo' }
+          : null,
+    }),
   ],
   session: {
     strategy: 'jwt',

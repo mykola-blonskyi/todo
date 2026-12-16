@@ -34,6 +34,7 @@ import { AccountModule } from './account/account.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ListCategoryAssignmentsModule } from './list-category-assignments/list-category-assignments.module';
 import { ListCategoryAssignmentsService } from './list-category-assignments/list-category-assignments.service';
+import { DemoModule } from './demo/demo.module';
 import { GraphQLError, GraphQLFormattedError } from 'graphql';
 import { createLoaders } from './graphql/loaders';
 import type { Request, Response } from 'express';
@@ -194,6 +195,7 @@ const CLIENT_FAULT_CODES = new Set([
     AccountModule,
     CategoriesModule,
     ListCategoryAssignmentsModule,
+    DemoModule,
   ],
   controllers: [AppController],
   providers: [
