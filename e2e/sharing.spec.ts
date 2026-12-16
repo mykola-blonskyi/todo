@@ -65,7 +65,12 @@ test("an owner invites by email and the invitee joins the list", async ({
   ).toBeVisible();
 
   await ownerPage.reload();
-  await expect(ownerPage.getByText(invitee.name)).toBeVisible();
+  await expect(
+    ownerPage
+      .getByRole("listitem")
+      .filter({ hasText: invitee.email })
+      .getByText(invitee.name, { exact: true }),
+  ).toBeVisible();
   await expect(ownerPage.getByText("Pending", { exact: true })).toHaveCount(0);
 
   await ownerContext.close();
