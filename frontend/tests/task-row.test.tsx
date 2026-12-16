@@ -14,8 +14,6 @@ const labels = {
   moveUp: 'Move up',
   moveDown: 'Move down',
   dueDateLabel: 'Due',
-  editTitleLabel: (title: string) => `Edit title for ${title}`,
-  editDueDateLabel: (title: string) => `Edit due date for ${title}`,
 };
 
 const task: Task = {

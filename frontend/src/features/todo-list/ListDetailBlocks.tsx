@@ -144,8 +144,6 @@ export function TaskSection({
     moveUp: tTasks('moveUp'),
     moveDown: tTasks('moveDown'),
     dueDateLabel: tTasks('dueDateLabel'),
-    editTitleLabel: (title: string) => tTasks('editTitleLabel', { title }),
-    editDueDateLabel: (title: string) => tTasks('editDueDateLabel', { title }),
   };
 
   return (
