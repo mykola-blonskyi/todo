@@ -1,33 +1,16 @@
-import { INestApplication, Logger } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import request from 'supertest';
 import { ListShareStatus } from '@prisma/client';
-import { ShareCandidateInput } from '../src/list-shares/share-candidate.input';
 import { testDb } from './setup/db';
-import { UsersService } from '../src/users/users.service';
-import { stubHubProjectMembers } from './setup/hub';
 import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
   errors?: { extensions: { code: string } }[];
 }
-
-const HUB_MEMBERS = [
-  { hubUserId: 'collaborator-1', email: 'collaborator@example.com', name: 'A' },
-  {
-    hubUserId: 'victim-1',
-    email: 'attacker-controlled@evil.example.com',
-    name: 'Spoofed Name',
-  },
-  { hubUserId: 'collaborator-a', email: 'a@example.com', name: 'A' },
-  { hubUserId: 'collaborator-b', email: 'b@example.com', name: 'B' },
-  { hubUserId: 'invitee-1', email: 'invitee@example.com', name: null },
-  { hubUserId: 'hub-user-bob', email: 'bob@example.com', name: 'Bob' },
-  { hubUserId: 'second-hub-id-for-bob', email: 'bob@example.com', name: 'Bob' },
-];
 
 describe('List Sharing (GraphQL)', () => {
   let app: INestApplication<App>;
@@ -39,23 +22,14 @@ describe('List Sharing (GraphQL)', () => {
 
     app = moduleFixture.createNestApplication();
     await app.init();
-    stubHubProjectMembers(HUB_MEMBERS);
   });
 
   afterEach(async () => {
     await app.close();
   });
 
-  function asUser(hubUserId: string, email: string) {
-    return {
-      'x-user-id': hubUserId,
-      'x-user-email': email,
-      // A real browser always sends this on every request - only
-      // searchShareCandidates actually reads it (see HubSessionCookie,
-      // TODO-54), but every caller in this file gets one so the helper
-      // matches a real request shape.
-      cookie: `authjs.session-token=${hubUserId}-session`,
-    };
+  function asUser(identitySub: string, email: string) {
+    return { 'x-user-id': identitySub, 'x-user-email': email };
   }
 
   async function graphql<T>(query: string, headers: Record<string, string>) {
@@ -84,381 +58,365 @@ describe('List Sharing (GraphQL)', () => {
     return { owner, listId };
   }
 
-  describe('searching for list share candidates (searchShareCandidates)', () => {
-    // The hub's own wire shape (ADR-009) - userId, not hubUserId. Mapped to
-    // our hubUserId naming inside HubClientService (TODO-54).
-    const hubWirePayload = [
-      {
-        userId: 'hub-user-1',
-        email: 'a@example.com',
-        name: 'A',
-        image: null,
+  async function userIdOf(headers: Record<string, string>) {
+    const user = await testDb.user.findUniqueOrThrow({
+      where: { identitySub: headers['x-user-id'] },
+    });
+    return user.id;
+  }
+
+  // Invites by email and returns the ListShare id the invitee answers with.
+  async function inviteShareId(
+    owner: Record<string, string>,
+    listId: string,
+    email: string,
+  ) {
+    const body = await graphql<{ inviteToList: { userId: string } }>(
+      `mutation {inviteToList(listId: "${listId}", email: "${email}") {userId}}`,
+      owner,
+    );
+    const share = await testDb.listShare.findUniqueOrThrow({
+      where: {
+        listId_userId: { listId, userId: body.data!.inviteToList.userId },
       },
-    ];
-    const expectedCandidates = [
-      {
-        hubUserId: 'hub-user-1',
-        email: 'a@example.com',
-        name: 'A',
-        image: null,
-      },
-    ];
-
-    beforeEach(() => {
-      jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValue(new Response(JSON.stringify(hubWirePayload)));
     });
+    return share.id;
+  }
 
-    afterEach(() => {
-      jest.restoreAllMocks();
-    });
+  // Lists and ListTemplates share one invite path (Rules 4, 14, 30), so every
+  // rule below is checked against both.
+  const TARGETS = {
+    List: {
+      invite: 'inviteToList(listId',
+      read: 'list',
+      pending: 'pendingInvites',
+      decline: 'declineInvite(shareId',
+      remove: 'removeCollaborator(listId',
+    },
+    Template: {
+      invite: 'inviteToTemplate(templateId',
+      read: 'listTemplate',
+      pending: 'pendingTemplateInvites',
+      decline: 'declineTemplateInvite(inviteId',
+      remove: 'removeTemplateCollaborator(templateId',
+    },
+  } as const;
+  type Target = keyof typeof TARGETS;
 
-    it('returns the candidates the hub returns', async () => {
-      const { owner, listId } = await getOwnerAndList();
+  interface Invitation {
+    userId: string;
+    email: string;
+    status: string;
+  }
 
-      const body = await graphql<{ searchShareCandidates: unknown[] }>(
-        `query {searchShareCandidates(listId: "${listId}", q: "a") {hubUserId email name image}}`,
-        owner,
+  async function createTarget(owner: Record<string, string>, target: Target) {
+    if (target === 'List') {
+      return createList(owner, 'Groceries');
+    }
+    const body = await graphql<{ createListTemplate: { id: string } }>(
+      `
+        mutation {
+          createListTemplate(
+            title: "Chores"
+            taskTitles: []
+            recurrenceType: daily
+            timezone: "UTC"
+          ) {
+            id
+          }
+        }
+      `,
+      owner,
+    );
+    return body.data!.createListTemplate.id;
+  }
+
+  async function inviteTo(
+    owner: Record<string, string>,
+    target: Target,
+    id: string,
+    email: string,
+  ) {
+    const body = await graphql<{ invite: Invitation }>(
+      `mutation {invite: ${TARGETS[target].invite}: "${id}", email: ${JSON.stringify(email)}) {userId email status}}`,
+      owner,
+    );
+    return {
+      invitation: body.data?.invite,
+      code: body.errors?.[0].extensions.code,
+    };
+  }
+
+  async function invitationsOf(
+    owner: Record<string, string>,
+    target: Target,
+    id: string,
+  ) {
+    const body = await graphql<{ read: { invitations: Invitation[] } }>(
+      `query {read: ${TARGETS[target].read}(id: "${id}") {invitations {userId email status}}}`,
+      owner,
+    );
+    return body.data!.read.invitations;
+  }
+
+  async function declineAll(invitee: Record<string, string>, target: Target) {
+    const body = await graphql<{ pending: { id: string }[] }>(
+      `query {pending: ${TARGETS[target].pending} {id}}`,
+      invitee,
+    );
+    for (const { id } of body.data!.pending) {
+      await graphql(
+        `mutation {${TARGETS[target].decline}: "${id}") {id}}`,
+        invitee,
       );
+    }
+  }
 
-      expect(body.errors).toBeUndefined();
-      expect(body.data!.searchShareCandidates).toEqual(expectedCandidates);
-    });
+  describe('inviting by email (inviteToList / inviteToTemplate)', () => {
+    it.each(Object.keys(TARGETS) as Target[])(
+      'answers the same for a registered, an unregistered and a mixed-case address (%s)',
+      async (target) => {
+        const owner = asUser('owner-1', 'owner@example.com');
+        const id = await createTarget(owner, target);
+        await graphql(
+          `
+            query {
+              me {
+                id
+              }
+            }
+          `,
+          {
+            ...asUser('carol-sub', 'carol@example.com'),
+            'x-user-name': 'Carol',
+            'x-user-image': 'https://example.test/carol.png',
+          },
+        );
 
-    it('resolves to an empty array when the hub finds nothing', async () => {
-      jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValueOnce(new Response(JSON.stringify([])));
+        const results: Invitation[] = [];
+        for (const email of [
+          'carol@example.com',
+          'dave@example.com',
+          '  Bob@Example.COM ',
+        ]) {
+          const { invitation, code } = await inviteTo(owner, target, id, email);
+          expect(code).toBeUndefined();
+          results.push(invitation!);
+        }
 
-      const { owner, listId } = await getOwnerAndList();
-
-      const body = await graphql<{ searchShareCandidates: unknown[] }>(
-        `query {searchShareCandidates(listId: "${listId}", q: "a") {hubUserId email name image}}`,
-        owner,
-      );
-
-      expect(body.errors).toBeUndefined();
-      expect(body.data!.searchShareCandidates).toEqual([]);
-    });
-
-    it('sends listId and q as query params to the hub', async () => {
-      const fetchSpy = jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValue(new Response(JSON.stringify(hubWirePayload)));
-
-      const { owner, listId } = await getOwnerAndList();
-
-      await graphql<{ searchShareCandidates: unknown[] }>(
-        `query {searchShareCandidates(listId: "${listId}", q: "a") {hubUserId email name image}}`,
-        owner,
-      );
-
-      const calledUrl = fetchSpy.mock.calls[0][0] as URL;
-
-      expect(calledUrl.searchParams.get('q')).toBe('a');
-    });
-
-    it("forwards the caller's own session cookie to the hub (TODO-54)", async () => {
-      const fetchSpy = jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValue(new Response(JSON.stringify(hubWirePayload)));
-
-      const { owner, listId } = await getOwnerAndList();
-
-      await graphql<{ searchShareCandidates: unknown[] }>(
-        `query {searchShareCandidates(listId: "${listId}", q: "a") {hubUserId email name image}}`,
-        owner,
-      );
-
-      const calledInit = fetchSpy.mock.calls[0][1] as { headers: HeadersInit };
-
-      expect(calledInit.headers).toEqual({ cookie: owner.cookie });
-    });
-
-    it('rejects searchShareCandidates without a session cookie, never calling the hub', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch');
-
-      const { listId } = await getOwnerAndList();
-      const ownerWithoutCookie = {
-        'x-user-id': 'owner-1',
-        'x-user-email': 'owner@example.com',
-      };
-
-      const body = await graphql<{ searchShareCandidates: unknown[] }>(
-        `query {searchShareCandidates(listId: "${listId}", q: "a") {hubUserId email name image}}`,
-        ownerWithoutCookie,
-      );
-
-      expect(body.data).toBeNull();
-      expect(body.errors?.[0]).toBeDefined();
-      expect(fetchSpy).not.toHaveBeenCalled();
-    });
-
-    it('denies searchShareCandidates for a non-owner', async () => {
-      const { listId } = await getOwnerAndList();
-      const stranger = asUser('stranger-1', 'stranger@example.com');
-
-      const body = await graphql<{ searchShareCandidates: unknown[] }>(
-        `query {searchShareCandidates(listId: "${listId}", q: "a") {hubUserId email name image}}`,
-        stranger,
-      );
-
-      expect(body.data).toBeNull();
-      expect(body.errors?.[0]).toBeDefined();
-    });
-
-    it('surfaces an error when the hub returns a malformed response', async () => {
-      jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValue(
-          new Response(
-            JSON.stringify([{ ...hubWirePayload[0], userId: null }]),
+        expect(results).toEqual(
+          ['carol@example.com', 'dave@example.com', 'bob@example.com'].map(
+            (email, i) => ({
+              userId: results[i].userId,
+              email,
+              status: 'pending',
+            }),
           ),
         );
-      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+        expect(await invitationsOf(owner, target, id)).toEqual(results);
 
+        const withName = await graphql(
+          `query {${TARGETS[target].read}(id: "${id}") {invitations {name image}}}`,
+          owner,
+        );
+        expect(withName.errors?.[0].extensions.code).toBe(
+          'GRAPHQL_VALIDATION_FAILED',
+        );
+      },
+    );
+
+    it.each(Object.keys(TARGETS) as Target[])(
+      'keeps showing the typed address after the invitee changes their login email (%s)',
+      async (target) => {
+        const owner = asUser('owner-1', 'owner@example.com');
+        const id = await createTarget(owner, target);
+        const me = '{ me { email } }';
+        await graphql(me, asUser('carol-sub', 'carol@example.com'));
+        const { invitation } = await inviteTo(
+          owner,
+          target,
+          id,
+          'Carol@example.com',
+        );
+
+        const changed = await graphql<{ me: { email: string } }>(
+          me,
+          asUser('carol-sub', 'carol.new@example.com'),
+        );
+
+        expect(changed.data?.me.email).toBe('carol.new@example.com');
+        expect(await invitationsOf(owner, target, id)).toEqual([
+          { ...invitation, email: 'carol@example.com' },
+        ]);
+      },
+    );
+
+    it('shows invitations to the List Owner only', async () => {
       const { owner, listId } = await getOwnerAndList();
-
-      const body = await graphql<{ searchShareCandidates: unknown[] }>(
-        `query {searchShareCandidates(listId: "${listId}", q: "a") {hubUserId email name image}}`,
-        owner,
+      const collaborator = asUser('collaborator-1', 'collaborator@example.com');
+      await inviteTo(owner, 'List', listId, 'collaborator@example.com');
+      await inviteTo(owner, 'List', listId, 'someone@example.com');
+      const pending = await graphql<{ pendingInvites: { id: string }[] }>(
+        `
+          query {
+            pendingInvites {
+              id
+            }
+          }
+        `,
+        collaborator,
+      );
+      await graphql(
+        `mutation {acceptInvite(shareId: "${pending.data!.pendingInvites[0].id}") {id}}`,
+        collaborator,
       );
 
-      expect(body.data).toBeNull();
-      expect(body.errors?.[0]).toBeDefined();
-    });
-  });
-
-  describe('inviting a collaborator (inviteToList)', () => {
-    it('Owner invites a new hub user', async () => {
-      const { owner, listId } = await getOwnerAndList();
-      const collaborator = {
-        hubUserId: 'collaborator-1',
-        email: 'collaborator@example.com',
-        name: 'A',
-        image: null,
-      } as ShareCandidateInput;
-
-      const body = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaborator.hubUserId}",
-          email: "${collaborator.email}",
-          name: "${collaborator.name}",
-          image: null
-        } ) {id status }}`,
-        owner,
-      );
-
-      expect(body.errors).toBeUndefined();
-      expect(body.data!.inviteToList.status).toBe(ListShareStatus.pending);
-    });
-
-    it('does not overwrite an existing users real profile with a spoofed candidate', async () => {
-      // Plant the victim's real profile the normal way - any authenticated
-      // request upserts the caller's own shadow row via findOrCreateByIdentity.
-      const victim = asUser('victim-1', 'victim@example.com');
-      await createList(victim, 'Victims own list');
-
-      const { owner, listId } = await getOwnerAndList();
-
-      const body = await graphql<{ inviteToList: { id: string } }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "victim-1",
-          email: "attacker-controlled@evil.example.com",
-          name: "Spoofed Name",
-          image: null
-        } ) {id}}`,
-        owner,
-      );
-      expect(body.errors).toBeUndefined();
-
-      const victimRow = await testDb.user.findUniqueOrThrow({
-        where: { identitySub: 'victim-1' },
-      });
-      expect(victimRow.email).toBe('victim@example.com');
-      expect(victimRow.name).toBeNull();
+      expect(await invitationsOf(owner, 'List', listId)).toHaveLength(1);
+      expect(await invitationsOf(collaborator, 'List', listId)).toEqual([]);
     });
 
-    it('denies inviteToList for a non-owner', async () => {
-      const { listId } = await getOwnerAndList();
-      const stranger = asUser('stranger-1', 'stranger@example.com');
-      const collaborator = {
-        hubUserId: 'collaborator-1',
-        email: 'collaborator@example.com',
-        name: 'A',
-        image: null,
-      } as ShareCandidateInput;
+    it.each(Object.keys(TARGETS) as Target[])(
+      'returns the existing pending or accepted entry on a re-invite (%s)',
+      async (target) => {
+        const owner = asUser('owner-1', 'owner@example.com');
+        const id = await createTarget(owner, target);
+        const first = await inviteTo(owner, target, id, 'a@example.com');
 
-      const body = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaborator.hubUserId}",
-          email: "${collaborator.email}",
-          name: "${collaborator.name}",
-          image: null
-        } ) {id status }}`,
-        stranger,
+        const again = await inviteTo(owner, target, id, 'A@example.com');
+
+        expect(again).toEqual(first);
+        expect(await testDb.invitationSend.count()).toBe(1);
+      },
+    );
+
+    it.each(Object.keys(TARGETS) as Target[])(
+      'treats a decline as final: no re-invite, no removal (%s)',
+      async (target) => {
+        const owner = asUser('owner-1', 'owner@example.com');
+        const invitee = asUser('invitee-1', 'invitee@example.com');
+        const id = await createTarget(owner, target);
+        const { invitation } = await inviteTo(
+          owner,
+          target,
+          id,
+          'invitee@example.com',
+        );
+        await declineAll(invitee, target);
+
+        expect(
+          (await inviteTo(owner, target, id, 'invitee@example.com')).code,
+        ).toBe('CONFLICT');
+
+        const removed = await graphql(
+          `mutation {${TARGETS[target].remove}: "${id}", targetUserId: "${invitation!.userId}")}`,
+          owner,
+        );
+        expect(removed.errors?.[0].extensions.code).toBe('CONFLICT');
+
+        expect(
+          (await inviteTo(owner, target, id, 'invitee@example.com')).code,
+        ).toBe('CONFLICT');
+        expect(await invitationsOf(owner, target, id)).toEqual([
+          { ...invitation, status: 'declined' },
+        ]);
+      },
+    );
+
+    it.each(Object.keys(TARGETS) as Target[])(
+      "refuses the Owner's own address and a malformed one (%s)",
+      async (target) => {
+        const owner = asUser('owner-1', 'owner@example.com');
+        const id = await createTarget(owner, target);
+
+        for (const email of [' Owner@Example.com', 'not-an-email', '']) {
+          expect((await inviteTo(owner, target, id, email)).code).toBe(
+            'BAD_REQUEST',
+          );
+        }
+        expect(await testDb.user.count()).toBe(1);
+      },
+    );
+
+    it.each(Object.keys(TARGETS) as Target[])(
+      'denies inviting to something the caller does not own (%s)',
+      async (target) => {
+        const owner = asUser('owner-1', 'owner@example.com');
+        const id = await createTarget(owner, target);
+
+        const { code } = await inviteTo(
+          asUser('other-1', 'other@example.com'),
+          target,
+          id,
+          'a@example.com',
+        );
+
+        expect(code).toBe('NOT_FOUND');
+        expect(
+          await testDb.user.count({ where: { email: 'a@example.com' } }),
+        ).toBe(0);
+      },
+    );
+
+    it('allows 20 new invitations a day across Lists and templates, then refuses', async () => {
+      const owner = asUser('owner-1', 'owner@example.com');
+      const listId = await createTarget(owner, 'List');
+      const templateId = await createTarget(owner, 'Template');
+
+      for (let i = 0; i < 20; i++) {
+        const target: Target = i % 2 ? 'Template' : 'List';
+        const { code } = await inviteTo(
+          owner,
+          target,
+          target === 'List' ? listId : templateId,
+          `person-${i}@example.com`,
+        );
+        expect(code).toBeUndefined();
+      }
+
+      expect(
+        (await inviteTo(owner, 'List', listId, 'one-more@example.com')).code,
+      ).toBe('LIMIT_REACHED');
+      expect(
+        (await inviteTo(owner, 'Template', templateId, 'one-more@example.com'))
+          .code,
+      ).toBe('LIMIT_REACHED');
+
+      // A re-invite is not a new invitation, and a removal refunds nothing.
+      const again = await inviteTo(
+        owner,
+        'List',
+        listId,
+        'person-0@example.com',
       );
-
-      expect(body.data).toBeNull();
-      expect(body.errors?.[0]).toBeDefined();
+      expect(again.invitation?.status).toBe('pending');
+      await graphql(
+        `mutation {removeCollaborator(listId: "${listId}", targetUserId: "${again.invitation!.userId}")}`,
+        owner,
+      );
+      expect(
+        (await inviteTo(owner, 'List', listId, 'person-0@example.com')).code,
+      ).toBe('LIMIT_REACHED');
+      expect(
+        await testDb.user.count({ where: { email: 'one-more@example.com' } }),
+      ).toBe(0);
     });
 
-    it('re-invite same candidate while pending', async () => {
+    it('settles concurrent invitations of one new address on one User and one entry', async () => {
       const { owner, listId } = await getOwnerAndList();
-      const collaborator = {
-        hubUserId: 'collaborator-1',
-        email: 'collaborator@example.com',
-        name: 'A',
-        image: null,
-      } as ShareCandidateInput;
 
-      const invited = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaborator.hubUserId}",
-          email: "${collaborator.email}",
-          name: "${collaborator.name}",
-          image: null
-        } ) {id status }}`,
-        owner,
+      const results = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          inviteTo(owner, 'List', listId, 'race@example.com'),
+        ),
       );
 
-      expect(invited.errors).toBeUndefined();
-      expect(invited.data!.inviteToList.status).toBe(ListShareStatus.pending);
-
-      const body = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaborator.hubUserId}",
-          email: "${collaborator.email}",
-          name: "${collaborator.name}",
-          image: null
-        } ) {id status }}`,
-        owner,
-      );
-
-      expect(body.errors).toBeUndefined();
-      expect(body.data!.inviteToList.status).toBe(ListShareStatus.pending);
-      expect(body.data!.inviteToList.id).toBe(invited.data!.inviteToList.id);
-    });
-
-    it('re-invite same candidate while declined', async () => {
-      const { owner, listId } = await getOwnerAndList();
-      const collaborator = {
-        hubUserId: 'collaborator-1',
-        email: 'collaborator@example.com',
-        name: 'A',
-        image: null,
-      } as ShareCandidateInput;
-
-      const invited = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaborator.hubUserId}",
-          email: "${collaborator.email}",
-          name: "${collaborator.name}",
-          image: null
-        } ) {id status }}`,
-        owner,
-      );
-
-      expect(invited.errors).toBeUndefined();
-      expect(invited.data!.inviteToList.status).toBe(ListShareStatus.pending);
-
-      await testDb.listShare.update({
-        where: { id: invited.data?.inviteToList.id },
-        data: { status: ListShareStatus.declined, respondedAt: new Date() },
-      });
-
-      const body = await graphql<{
-        inviteToList: {
-          id: string;
-          status: ListShareStatus;
-          respondedAt: string | null;
-        };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaborator.hubUserId}",
-          email: "${collaborator.email}",
-          name: "${collaborator.name}",
-          image: null
-        } ) {id status respondedAt }}`,
-        owner,
-      );
-
-      expect(body.errors).toBeUndefined();
-      expect(body.data!.inviteToList.status).toBe(ListShareStatus.pending);
-      expect(body.data!.inviteToList.id).toBe(invited.data!.inviteToList.id);
-      expect(body.data!.inviteToList.respondedAt).toBeNull();
-
-      const listSharesCount = await testDb.listShare.count();
-
-      expect(listSharesCount).toBe(1);
-    });
-
-    it('re-invite same candidate while accepted', async () => {
-      const { owner, listId } = await getOwnerAndList();
-      const collaborator = {
-        hubUserId: 'collaborator-1',
-        email: 'collaborator@example.com',
-        name: 'A',
-        image: null,
-      } as ShareCandidateInput;
-
-      const invited = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaborator.hubUserId}",
-          email: "${collaborator.email}",
-          name: "${collaborator.name}",
-          image: null
-        } ) {id status }}`,
-        owner,
-      );
-
-      expect(invited.errors).toBeUndefined();
-      expect(invited.data!.inviteToList.status).toBe(ListShareStatus.pending);
-
-      const acceptedShare = await testDb.listShare.update({
-        where: { id: invited.data?.inviteToList.id },
-        data: { status: ListShareStatus.accepted, respondedAt: new Date() },
-      });
-
-      const body = await graphql<{
-        inviteToList: {
-          id: string;
-          status: ListShareStatus;
-          respondedAt: string | null;
-        };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaborator.hubUserId}",
-          email: "${collaborator.email}",
-          name: "${collaborator.name}",
-          image: null
-        } ) {id status respondedAt }}`,
-        owner,
-      );
-
-      expect(body.errors).toBeUndefined();
-      expect(body.data!.inviteToList.status).toBe(ListShareStatus.accepted);
-      expect(body.data!.inviteToList.id).toBe(invited.data!.inviteToList.id);
-      expect(body.data!.inviteToList.respondedAt).toBe(
-        acceptedShare.respondedAt?.toISOString(),
-      );
-
-      const listSharesCount = await testDb.listShare.count();
-
-      expect(listSharesCount).toBe(1);
+      expect(results.map((r) => r.code)).toEqual(Array(5).fill(undefined));
+      expect(new Set(results.map((r) => r.invitation!.userId)).size).toBe(1);
+      expect(
+        await testDb.user.count({ where: { email: 'race@example.com' } }),
+      ).toBe(1);
+      expect(await testDb.listShare.count()).toBe(1);
+      expect(await testDb.invitationSend.count()).toBe(1);
     });
   });
 
@@ -469,22 +427,12 @@ describe('List Sharing (GraphQL)', () => {
       const collaboratorB = asUser('collaborator-b', 'b@example.com');
 
       await graphql(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+        `mutation {inviteToList(listId: "${listId}", email: "${collaboratorA['x-user-email']}") {userId}}`,
         owner,
       );
 
       await graphql(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-        hubUserId: "${collaboratorB['x-user-id']}",
-        email: "${collaboratorB['x-user-email']}",
-        name: "B",
-        image: null
-      }) {id status}}`,
+        `mutation {inviteToList(listId: "${listId}", email: "${collaboratorB['x-user-email']}") {userId}}`,
         owner,
       );
 
@@ -513,16 +461,10 @@ describe('List Sharing (GraphQL)', () => {
       const { owner, listId } = await getOwnerAndList();
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       const body = await graphql<{
@@ -530,7 +472,7 @@ describe('List Sharing (GraphQL)', () => {
       }>(
         `
           mutation {
-            acceptInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            acceptInvite(shareId: "${listShareId}") {
               id
               status
             }
@@ -548,16 +490,10 @@ describe('List Sharing (GraphQL)', () => {
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
       const collaboratorB = asUser('collaborator-b', 'b@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       const body = await graphql<{
@@ -565,7 +501,7 @@ describe('List Sharing (GraphQL)', () => {
       }>(
         `
           mutation {
-            acceptInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            acceptInvite(shareId: "${listShareId}") {
               id
               status
             }
@@ -582,16 +518,10 @@ describe('List Sharing (GraphQL)', () => {
       const { owner, listId } = await getOwnerAndList();
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       const body = await graphql<{
@@ -599,7 +529,7 @@ describe('List Sharing (GraphQL)', () => {
       }>(
         `
           mutation {
-            declineInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            declineInvite(shareId: "${listShareId}") {
               id
               status
             }
@@ -617,16 +547,10 @@ describe('List Sharing (GraphQL)', () => {
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
       const collaboratorB = asUser('collaborator-b', 'b@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       const body = await graphql<{
@@ -634,7 +558,7 @@ describe('List Sharing (GraphQL)', () => {
       }>(
         `
           mutation {
-            declineInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            declineInvite(shareId: "${listShareId}") {
               id
               status
             }
@@ -651,20 +575,14 @@ describe('List Sharing (GraphQL)', () => {
       const { owner, listId } = await getOwnerAndList();
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       await testDb.listShare.update({
-        where: { id: listShare.data?.inviteToList.id },
+        where: { id: listShareId },
         data: {
           status: ListShareStatus.accepted,
           respondedAt: new Date(),
@@ -676,7 +594,7 @@ describe('List Sharing (GraphQL)', () => {
       }>(
         `
           mutation {
-            acceptInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            acceptInvite(shareId: "${listShareId}") {
               id
               status
             }
@@ -693,20 +611,14 @@ describe('List Sharing (GraphQL)', () => {
       const { owner, listId } = await getOwnerAndList();
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       await testDb.listShare.update({
-        where: { id: listShare.data?.inviteToList.id },
+        where: { id: listShareId },
         data: {
           status: ListShareStatus.accepted,
           respondedAt: new Date(),
@@ -718,7 +630,7 @@ describe('List Sharing (GraphQL)', () => {
       }>(
         `
           mutation {
-            declineInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            declineInvite(shareId: "${listShareId}") {
               id
               status
             }
@@ -735,16 +647,10 @@ describe('List Sharing (GraphQL)', () => {
       const { owner, listId } = await getOwnerAndList();
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       const body = await graphql<{
@@ -756,7 +662,7 @@ describe('List Sharing (GraphQL)', () => {
       }>(
         `
           mutation {
-            acceptInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            acceptInvite(shareId: "${listShareId}") {
               id
               status
               respondedAt
@@ -767,7 +673,7 @@ describe('List Sharing (GraphQL)', () => {
       );
 
       const respondedAtData = await testDb.listShare.findUnique({
-        where: { id: listShare.data?.inviteToList.id },
+        where: { id: listShareId },
         select: { respondedAt: true },
       });
 
@@ -782,16 +688,10 @@ describe('List Sharing (GraphQL)', () => {
       const { owner, listId } = await getOwnerAndList();
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       const body = await graphql<{
@@ -803,7 +703,7 @@ describe('List Sharing (GraphQL)', () => {
       }>(
         `
           mutation {
-            declineInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            declineInvite(shareId: "${listShareId}") {
               id
               status
               respondedAt
@@ -814,7 +714,7 @@ describe('List Sharing (GraphQL)', () => {
       );
 
       const respondedAtData = await testDb.listShare.findUnique({
-        where: { id: listShare.data?.inviteToList.id },
+        where: { id: listShareId },
         select: { respondedAt: true },
       });
 
@@ -831,16 +731,10 @@ describe('List Sharing (GraphQL)', () => {
       const { owner, listId } = await getOwnerAndList();
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       const taskBody = await graphql<{ createTask: { id: string } }>(
@@ -848,21 +742,19 @@ describe('List Sharing (GraphQL)', () => {
         owner,
       );
 
-      const acceptedInvite = await graphql<{
+      await graphql<{
         acceptInvite: {
           id: string;
           status: ListShareStatus;
           respondedAt: string;
-          user: { id: string };
         };
       }>(
         `
           mutation {
-            acceptInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            acceptInvite(shareId: "${listShareId}") {
               id
               status
               respondedAt
-              user {id}
             }
           }
         `,
@@ -870,7 +762,7 @@ describe('List Sharing (GraphQL)', () => {
       );
 
       const body = await graphql<{ removeCollaborator: boolean }>(
-        `mutation {removeCollaborator(listId: "${listId}", targetUserId: "${acceptedInvite.data?.acceptInvite.user.id}")}`,
+        `mutation {removeCollaborator(listId: "${listId}", targetUserId: "${await userIdOf(collaboratorA)}")}`,
         owner,
       );
 
@@ -901,33 +793,25 @@ describe('List Sharing (GraphQL)', () => {
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
       const collaboratorB = asUser('collaborator-b', 'b@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
-      const acceptedInvite = await graphql<{
+      await graphql<{
         acceptInvite: {
           id: string;
           status: ListShareStatus;
           respondedAt: string;
-          user: { id: string };
         };
       }>(
         `
           mutation {
-            acceptInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            acceptInvite(shareId: "${listShareId}") {
               id
               status
               respondedAt
-              user {id}
             }
           }
         `,
@@ -935,7 +819,7 @@ describe('List Sharing (GraphQL)', () => {
       );
 
       const body = await graphql<{ removeCollaborator: boolean }>(
-        `mutation {removeCollaborator(listId: "${listId}", targetUserId: "${acceptedInvite.data?.acceptInvite.user.id}")}`,
+        `mutation {removeCollaborator(listId: "${listId}", targetUserId: "${await userIdOf(collaboratorA)}")}`,
         collaboratorB,
       );
 
@@ -953,45 +837,31 @@ describe('List Sharing (GraphQL)', () => {
         owner,
       );
 
-      const listShareA = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareAId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
-      const listShareB = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorB['x-user-id']}",
-          email: "${collaboratorB['x-user-email']}",
-          name: "B",
-          image: null
-        }) {id status}}`,
+      const listShareBId = await inviteShareId(
         owner,
+        listId,
+        collaboratorB['x-user-email'],
       );
 
-      const acceptedInviteA = await graphql<{
+      await graphql<{
         acceptInvite: {
           id: string;
           status: ListShareStatus;
           respondedAt: string;
-          user: { id: string };
         };
       }>(
         `
           mutation {
-            acceptInvite(shareId: "${listShareA.data!.inviteToList.id}") {
+            acceptInvite(shareId: "${listShareAId}") {
               id
               status
               respondedAt
-              user {id}
             }
           }
         `,
@@ -1003,16 +873,14 @@ describe('List Sharing (GraphQL)', () => {
           id: string;
           status: ListShareStatus;
           respondedAt: string;
-          user: { id: string };
         };
       }>(
         `
           mutation {
-            acceptInvite(shareId: "${listShareB.data!.inviteToList.id}") {
+            acceptInvite(shareId: "${listShareBId}") {
               id
               status
               respondedAt
-              user {id}
             }
           }
         `,
@@ -1020,7 +888,7 @@ describe('List Sharing (GraphQL)', () => {
       );
 
       await graphql<{ removeCollaborator: boolean }>(
-        `mutation {removeCollaborator(listId: "${listId}", targetUserId: "${acceptedInviteA.data?.acceptInvite.user.id}")}`,
+        `mutation {removeCollaborator(listId: "${listId}", targetUserId: "${await userIdOf(collaboratorA)}")}`,
         owner,
       );
 
@@ -1044,16 +912,10 @@ describe('List Sharing (GraphQL)', () => {
         owner,
       );
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       const acceptedInvite = await graphql<{
@@ -1061,16 +923,14 @@ describe('List Sharing (GraphQL)', () => {
           id: string;
           status: ListShareStatus;
           respondedAt: string;
-          user: { id: string };
         };
       }>(
         `
           mutation {
-            acceptInvite(shareId: "${listShare.data!.inviteToList.id}") {
+            acceptInvite(shareId: "${listShareId}") {
               id
               status
               respondedAt
-              user {id}
             }
           }
         `,
@@ -1101,6 +961,28 @@ describe('List Sharing (GraphQL)', () => {
       expect(toggleTaskBody.errors).toBeDefined();
     });
 
+    it('refuses leaveList on a declined share, so the refusal stays on record', async () => {
+      const { owner, listId } = await getOwnerAndList();
+      const invitee = asUser('collaborator-a', 'a@example.com');
+      const shareId = await inviteShareId(owner, listId, 'a@example.com');
+      await graphql(
+        `mutation {declineInvite(shareId: "${shareId}") {id}}`,
+        invitee,
+      );
+
+      const leave = await graphql<{ leaveList: boolean }>(
+        `mutation {leaveList(listId: "${listId}")}`,
+        invitee,
+      );
+      expect(leave.errors?.[0].extensions.code).toBe('NOT_FOUND');
+
+      const reinvite = await graphql(
+        `mutation {inviteToList(listId: "${listId}", email: "a@example.com") {status}}`,
+        owner,
+      );
+      expect(reinvite.errors?.[0].extensions.code).toBe('CONFLICT');
+    });
+
     it('denies leaveList for a user with no share on the list', async () => {
       const { listId } = await getOwnerAndList();
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
@@ -1120,22 +1002,15 @@ describe('List Sharing (GraphQL)', () => {
       owner: Record<string, string>,
       listId: string,
       collaborator: Record<string, string>,
-      name: string,
     ) {
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaborator['x-user-id']}",
-          email: "${collaborator['x-user-email']}",
-          name: "${name}",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaborator['x-user-email'],
       );
 
       await graphql(
-        `mutation {acceptInvite(shareId: "${listShare.data!.inviteToList.id}") {id}}`,
+        `mutation {acceptInvite(shareId: "${listShareId}") {id}}`,
         collaborator,
       );
     }
@@ -1197,38 +1072,19 @@ describe('List Sharing (GraphQL)', () => {
         '2026-09-01T00:00:00.000Z',
       );
 
-      jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValueOnce(new Response(JSON.stringify([])));
-      const searchBody = await graphql<{ searchShareCandidates: unknown[] }>(
-        `query {searchShareCandidates(listId: "${listId}", q: "a"){hubUserId}}`,
+      const inviteBodyId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
-      stubHubProjectMembers(HUB_MEMBERS);
-      expect(searchBody.errors).toBeUndefined();
 
-      const inviteBody = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
-        owner,
-      );
-      expect(inviteBody.errors).toBeUndefined();
-
-      const acceptedInvite = await graphql<{
-        acceptInvite: { user: { id: string } };
-      }>(
-        `mutation {acceptInvite(shareId: "${inviteBody.data!.inviteToList.id}") {user {id}}}`,
+      await graphql(
+        `mutation {acceptInvite(shareId: "${inviteBodyId}") {id}}`,
         collaboratorA,
       );
 
       const removeBody = await graphql<{ removeCollaborator: boolean }>(
-        `mutation {removeCollaborator(listId: "${listId}", targetUserId: "${acceptedInvite.data?.acceptInvite.user.id}")}`,
+        `mutation {removeCollaborator(listId: "${listId}", targetUserId: "${await userIdOf(collaboratorA)}")}`,
         owner,
       );
       expect(removeBody.errors).toBeUndefined();
@@ -1258,7 +1114,7 @@ describe('List Sharing (GraphQL)', () => {
       );
       const taskId = taskBody.data!.createTask.id;
 
-      await inviteAndAccept(owner, listId, collaboratorA, 'A');
+      await inviteAndAccept(owner, listId, collaboratorA);
 
       const listQuery = await graphql<{ list: { id: string } }>(
         `query {list(id: "${listId}"){id}}`,
@@ -1325,15 +1181,8 @@ describe('List Sharing (GraphQL)', () => {
       expect(deleteListBody.data).toBeNull();
       expect(deleteListBody.errors).toBeDefined();
 
-      const inviteBody = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "collaborator-b",
-          email: "b@example.com",
-          name: "B",
-          image: null
-        }) {id status}}`,
+      const inviteBody = await graphql(
+        `mutation {inviteToList(listId: "${listId}", email: "b@example.com") {userId}}`,
         collaboratorA,
       );
       expect(inviteBody.data).toBeNull();
@@ -1345,13 +1194,6 @@ describe('List Sharing (GraphQL)', () => {
       );
       expect(removeBody.data).toBeNull();
       expect(removeBody.errors).toBeDefined();
-
-      const searchBody = await graphql<{ searchShareCandidates: unknown[] }>(
-        `query {searchShareCandidates(listId: "${listId}", q: "a"){hubUserId}}`,
-        collaboratorA,
-      );
-      expect(searchBody.data).toBeNull();
-      expect(searchBody.errors).toBeDefined();
     });
 
     it('denies all access to a user with only a pending or declined share', async () => {
@@ -1363,16 +1205,10 @@ describe('List Sharing (GraphQL)', () => {
       );
       const taskId = taskBody.data!.createTask.id;
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       const pendingList = await graphql<{ list: { id: string } }>(
@@ -1389,7 +1225,7 @@ describe('List Sharing (GraphQL)', () => {
       expect(pendingToggle.errors).toBeDefined();
 
       await testDb.listShare.update({
-        where: { id: listShare.data!.inviteToList.id },
+        where: { id: listShareId },
         data: { status: ListShareStatus.declined, respondedAt: new Date() },
       });
 
@@ -1435,7 +1271,7 @@ describe('List Sharing (GraphQL)', () => {
       const { owner, listId } = await getOwnerAndList();
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
 
-      await inviteAndAccept(owner, listId, collaboratorA, 'A');
+      await inviteAndAccept(owner, listId, collaboratorA);
 
       const body = await graphql<{ myLists: { id: string }[] }>(
         `
@@ -1457,16 +1293,10 @@ describe('List Sharing (GraphQL)', () => {
       const collaboratorA = asUser('collaborator-a', 'a@example.com');
       const stranger = asUser('stranger-1', 'stranger@example.com');
 
-      const listShare = await graphql<{
-        inviteToList: { id: string; status: ListShareStatus };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaboratorA['x-user-id']}",
-          email: "${collaboratorA['x-user-email']}",
-          name: "A",
-          image: null
-        }) {id status}}`,
+      const listShareId = await inviteShareId(
         owner,
+        listId,
+        collaboratorA['x-user-email'],
       );
 
       const pendingBody = await graphql<{ myLists: { id: string }[] }>(
@@ -1485,7 +1315,7 @@ describe('List Sharing (GraphQL)', () => {
       );
 
       await testDb.listShare.update({
-        where: { id: listShare.data!.inviteToList.id },
+        where: { id: listShareId },
         data: { status: ListShareStatus.declined, respondedAt: new Date() },
       });
 
@@ -1534,14 +1364,9 @@ describe('List Sharing (GraphQL)', () => {
         `mutation {addComment(listId: "${listId}", body: "secret") {id}}`,
         owner,
       );
-      const invite = await graphql<{ inviteToList: { id: string } }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "invitee-1", email: "invitee@example.com", name: null, image: null
-        }) {id}}`,
-        owner,
-      );
+      const shareId = await inviteShareId(owner, listId, 'invitee@example.com');
 
-      return { invitee, shareId: invite.data!.inviteToList.id };
+      return { invitee, shareId };
     }
 
     it('gives a pending invitee the id and title, and nothing else', async () => {
@@ -1611,131 +1436,5 @@ describe('List Sharing (GraphQL)', () => {
         'GRAPHQL_VALIDATION_FAILED',
       );
     });
-  });
-
-  describe('inviting someone whose identifier has moved on', () => {
-    async function signIn(headers: Record<string, string>) {
-      const body = await graphql<{ me: { id: string } }>(
-        `
-          query {
-            me {
-              id
-            }
-          }
-        `,
-        headers,
-      );
-      return body.data!.me.id;
-    }
-
-    it('reuses the existing row when the candidate carries a different id for the same person', async () => {
-      const { owner, listId } = await getOwnerAndList();
-      const bobId = await signIn(asUser('login-sub-bob', 'bob@example.com'));
-
-      const body = await graphql<{
-        inviteToList: { user: { id: string; email: string } };
-      }>(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "hub-user-bob", email: "bob@example.com", name: "Bob", image: null
-        }) {user {id email}}}`,
-        owner,
-      );
-
-      expect(body.errors).toBeUndefined();
-      expect(body.data?.inviteToList.user.id).toBe(bobId);
-      expect(
-        await testDb.user.count({ where: { email: 'bob@example.com' } }),
-      ).toBe(1);
-    });
-
-    it('leaves the existing identitySub alone rather than repointing the row', async () => {
-      const { owner, listId } = await getOwnerAndList();
-      await signIn(asUser('login-sub-bob', 'bob@example.com'));
-
-      await graphql(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "second-hub-id-for-bob", email: "bob@example.com", name: "Bob", image: null
-        }) {id}}`,
-        owner,
-      );
-
-      const bob = await testDb.user.findUniqueOrThrow({
-        where: { email: 'bob@example.com' },
-      });
-      expect(bob.identitySub).toBe('login-sub-bob');
-    });
-  });
-
-  describe('inviting someone who is not on the project (Rule 4)', () => {
-    it('refuses a candidate the hub does not list, and creates no User row', async () => {
-      const { owner, listId } = await getOwnerAndList();
-
-      const body = await graphql(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "made-up", email: "outsider@example.com", name: "Outsider", image: null
-        }) {id}}`,
-        owner,
-      );
-
-      expect(body.errors?.[0].extensions.code).toBe('FORBIDDEN');
-      expect(
-        await testDb.user.count({ where: { email: 'outsider@example.com' } }),
-      ).toBe(0);
-      expect(await testDb.listShare.count()).toBe(0);
-    });
-
-    it('refuses a real member paired with the wrong hub id', async () => {
-      const { owner, listId } = await getOwnerAndList();
-
-      const body = await graphql(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "not-their-id", email: "invitee@example.com", name: null, image: null
-        }) {id}}`,
-        owner,
-      );
-
-      expect(body.errors?.[0].extensions.code).toBe('FORBIDDEN');
-      expect(await testDb.listShare.count()).toBe(0);
-    });
-
-    it("stores the hub's record, not the caller's description of it", async () => {
-      const { owner, listId } = await getOwnerAndList();
-
-      await graphql(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "invitee-1", email: "invitee@example.com", name: "Totally Legit Admin", image: "https://evil.example.com/a.png"
-        }) {id}}`,
-        owner,
-      );
-
-      const invitee = await testDb.user.findUniqueOrThrow({
-        where: { email: 'invitee@example.com' },
-      });
-      expect(invitee.name).toBeNull();
-      expect(invitee.image).toBeNull();
-    });
-  });
-
-  // Both transactions read no row, both insert, and Postgres fails the second
-  // on the unique index. The retry has to sit outside the transaction: once
-  // Postgres aborts it, a read inside it only raises again.
-  it('resolves one row when the same new person is invited twice at once', async () => {
-    const users = app.get(UsersService);
-    const candidate = {
-      hubUserId: 'race-1',
-      email: 'race@example.com',
-      name: 'Race',
-      image: null,
-    };
-
-    const [a, b] = await Promise.all([
-      users.findOrCreateCandidate(candidate),
-      users.findOrCreateCandidate(candidate),
-    ]);
-
-    expect(a.id).toBe(b.id);
-    expect(
-      await testDb.user.count({ where: { email: 'race@example.com' } }),
-    ).toBe(1);
   });
 });

@@ -27,7 +27,6 @@ import { ListSharesModule } from './list-shares/list-shares.module';
 import { ListTemplatesModule } from './list-templates/list-templates.module';
 import { ListTemplatesService } from './list-templates/list-templates.service';
 import { OccurrencesModule } from './occurrences/occurrences.module';
-import { HubModule } from './hub/hub.module';
 import { CommentsModule } from './comments/comments.module';
 import { CommentsService } from './comments/comments.service';
 import { GoogleCalendarModule } from './google-calendar/google-calendar.module';
@@ -179,7 +178,6 @@ const CLIENT_FAULT_CODES = new Set([
     ListSharesModule,
     ListTemplatesModule,
     OccurrencesModule,
-    HubModule,
     CommentsModule,
     GoogleCalendarModule,
     CategoriesModule,

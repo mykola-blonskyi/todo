@@ -2,11 +2,15 @@
 
 import { useTranslations } from 'next-intl';
 import { CollaboratorRow } from './CollaboratorRow';
-import type { Collaborator } from './types';
+import { InvitationRow } from './InvitationRow';
+import { removeCollaboratorAction } from './actions';
+import type { Collaborator, Invitation } from './types';
 
 interface CollaboratorsListProps {
   listId: string;
   collaborators: Collaborator[];
+  // Owner only; [] for everyone else.
+  invitations: Invitation[];
   isOwner: boolean;
   myUserId: string;
 }
@@ -16,12 +20,13 @@ interface CollaboratorsListProps {
 export function CollaboratorsList({
   listId,
   collaborators,
+  invitations,
   isOwner,
   myUserId,
 }: CollaboratorsListProps) {
   const t = useTranslations('Sharing');
 
-  if (collaborators.length === 0) {
+  if (collaborators.length === 0 && invitations.length === 0) {
     return null;
   }
 
@@ -38,6 +43,13 @@ export function CollaboratorsList({
             collaborator={collaborator}
             isOwnerView={isOwner}
             isSelf={collaborator.id === myUserId}
+          />
+        ))}
+        {invitations.map((invitation) => (
+          <InvitationRow
+            key={invitation.userId}
+            invitation={invitation}
+            onRemove={() => removeCollaboratorAction(listId, invitation.userId)}
           />
         ))}
       </ul>

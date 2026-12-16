@@ -312,8 +312,8 @@ describe('Stale template List auto-archive (Rule 28)', () => {
     });
     await seedList({ title: 'Week 2', templateId, createdAt: NEWER });
     await listsService.archiveStaleTemplateLists(NOW);
-    // Accepted straight into the DB - inviting goes through the hub's
-    // member search, which this spec has no business exercising.
+    // Accepted straight into the DB - the invite flow is not what this spec
+    // exercises.
     const other = await testDb.user.create({
       data: { identitySub: 'hub-other', email: 'other@example.com' },
     });
@@ -321,6 +321,7 @@ describe('Stale template List auto-archive (Rule 28)', () => {
       data: {
         listId: stale,
         userId: other.id,
+        invitedEmail: other.email,
         status: 'accepted',
         respondedAt: NOW,
       },

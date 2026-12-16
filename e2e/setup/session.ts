@@ -1,38 +1,43 @@
-import type { BrowserContext } from '@playwright/test';
-import { encode } from 'next-auth/jwt';
-import { preferenceOwner } from '../../frontend/src/features/preferences/owner';
+import type { BrowserContext } from "@playwright/test";
+import { encode } from "next-auth/jwt";
+import { preferenceOwner } from "../../frontend/src/features/preferences/owner";
 import {
   LAYOUT_COOKIE,
   MODE_COOKIE,
   OWNER_COOKIE,
   PALETTE_COOKIE,
   type Appearance,
-} from '../../frontend/src/features/preferences/types';
-import { AUTH_SECRET, E2E_USER, SESSION_COOKIE_NAME } from './constants';
+} from "../../frontend/src/features/preferences/types";
+import { AUTH_SECRET, E2E_USER, SESSION_COOKIE_NAME } from "./constants";
 
-export type AppearancePin = Pick<Appearance, 'mode' | 'palette' | 'layout'>;
+export type AppearancePin = Pick<Appearance, "mode" | "palette" | "layout">;
+export type SessionUser = Pick<
+  typeof E2E_USER,
+  "identitySub" | "email" | "name"
+>;
 
 function appearanceCookie(name: string, value: string) {
   return {
     name,
     value,
-    domain: 'localhost',
-    path: '/',
+    domain: "localhost",
+    path: "/",
     httpOnly: false,
     secure: false,
-    sameSite: 'Lax' as const,
+    sameSite: "Lax" as const,
   };
 }
 
 export async function signIn(
   context: BrowserContext,
   appearance?: AppearancePin,
+  user: SessionUser = E2E_USER,
 ): Promise<void> {
   const token = await encode({
     token: {
-      userId: E2E_USER.identitySub,
-      email: E2E_USER.email,
-      name: E2E_USER.name,
+      userId: user.identitySub,
+      email: user.email,
+      name: user.name,
     },
     secret: AUTH_SECRET,
     // getToken() derives its decryption key from secret + salt and defaults
@@ -45,11 +50,11 @@ export async function signIn(
     {
       name: SESSION_COOKIE_NAME,
       value: token,
-      domain: 'localhost',
-      path: '/',
+      domain: "localhost",
+      path: "/",
       httpOnly: true,
       secure: false,
-      sameSite: 'Lax',
+      sameSite: "Lax",
     },
   ]);
 
@@ -64,6 +69,6 @@ export async function signIn(
     appearanceCookie(MODE_COOKIE, appearance.mode),
     appearanceCookie(PALETTE_COOKIE, appearance.palette),
     appearanceCookie(LAYOUT_COOKIE, appearance.layout),
-    appearanceCookie(OWNER_COOKIE, preferenceOwner(E2E_USER.identitySub)),
+    appearanceCookie(OWNER_COOKIE, preferenceOwner(user.identitySub)),
   ]);
 }

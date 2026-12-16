@@ -12,7 +12,7 @@ export async function resetDb() {
     TRUNCATE TABLE
       calendar_syncs, google_calendar_connections, comments, list_shares, tasks,
       template_collaborators, list_templates, list_category_assignments,
-      categories, lists, users
+      categories, lists, invitation_sends, users
     RESTART IDENTITY CASCADE
   `);
 }

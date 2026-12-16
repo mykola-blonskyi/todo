@@ -2,8 +2,6 @@ import z from 'zod';
 
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
-  HUB_URL: z.url(),
-  PROJECT_SLUG: z.string().min(1),
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   TOKEN_ENCRYPTION_KEY: z

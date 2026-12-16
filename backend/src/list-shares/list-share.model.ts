@@ -1,7 +1,6 @@
 import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql';
 import { ListShareStatus } from '@prisma/client';
 import { ListSummary } from '../lists/list-summary.model';
-import { PublicUser } from '../users/public-user.model';
 
 registerEnumType(ListShareStatus, { name: 'ListShareStatus' });
 
@@ -21,9 +20,6 @@ export class ListShare {
 
   @Field(() => ListSummary)
   list?: ListSummary;
-
-  @Field(() => PublicUser)
-  user?: PublicUser;
 
   listId: string;
   userId: string;

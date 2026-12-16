@@ -27,8 +27,7 @@ export function CollaboratorRow({
     <li className="flex items-center gap-3 rounded-lg border p-3">
       {collaborator.image ? (
         // next/image requires allowlisting the hub's external avatar host in
-        // next.config; out of scope here for a 32px avatar (same call as
-        // ShareSearch's candidate rows).
+        // next.config; out of scope here for a 32px avatar.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={collaborator.image}
