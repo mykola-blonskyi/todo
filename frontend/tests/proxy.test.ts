@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
-import { LOCALE_COOKIE } from '@shared/lib/i18n/config';
+import { LOCALE_COOKIE, locales } from '@shared/lib/i18n/config';
 
 const intlMiddlewareMock = vi.fn<(request: NextRequest) => NextResponse>(() =>
   NextResponse.next(),
@@ -54,7 +54,7 @@ describe('proxy middleware', () => {
 
   it('redirects a sessionless request to login even when it carries identity headers', async () => {
     getTokenMock.mockResolvedValue(null);
-    const request = new NextRequest('http://localhost:3000/en', {
+    const request = new NextRequest('http://localhost:3000/en/settings', {
       headers: {
         'x-user-id': 'attacker-made-up',
         'x-user-email': 'victim@example.com',
@@ -81,7 +81,7 @@ describe('proxy middleware', () => {
 
   it('ignores a NEXT_LOCALE cookie that is not a real locale', async () => {
     getTokenMock.mockResolvedValue(null);
-    const request = new NextRequest('http://localhost:3000/');
+    const request = new NextRequest('http://localhost:3000/settings');
     request.cookies.set(LOCALE_COOKIE, '/evil.com');
 
     const response = await proxy(request);
@@ -224,15 +224,74 @@ describe('proxy middleware', () => {
     expect(intlMiddlewareMock).toHaveBeenCalledTimes(1);
   });
 
-  // The Privacy Policy page must load logged out: Google's OAuth consent
-  // screen links to it for the calendar.events scope, and review has to be
-  // able to fetch it without a session.
-  it('never gates the privacy policy page, so it loads without signing in', async () => {
+  // Google's OAuth verification needs the home page and the Privacy Policy
+  // to load logged out (ADR-019); Terms rides along.
+  it.each([
+    '/',
+    '/en',
+    '/uk/',
+    ...locales.flatMap((locale) => [`/${locale}/privacy`, `/${locale}/terms`]),
+    '/privacy',
+    '/terms',
+  ])('lets a signed-out visitor load %s', async (path) => {
     getTokenMock.mockResolvedValue(null);
-    const request = new NextRequest('http://localhost:3000/en/privacy');
 
-    await proxy(request);
+    const response = await proxy(
+      new NextRequest(`http://localhost:3000${path}`),
+    );
 
+    expect(response.headers.get('location')).toBeNull();
+    expect(intlMiddlewareMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    '/en/lists',
+    '/en/settings',
+    '/en/templates',
+    '/en/categories',
+    '/en/terms/extra',
+    '/en/privacy.json',
+    '/en/home',
+    '/settings',
+  ])('still gates %s', async (path) => {
+    getTokenMock.mockResolvedValue(null);
+
+    const response = await proxy(
+      new NextRequest(`http://localhost:3000${path}`),
+    );
+
+    expect(response.status).toBe(307);
+    expect(new URL(response.headers.get('location')!).pathname).toMatch(
+      /^\/[a-z]{2}\/login$/,
+    );
+    expect(intlMiddlewareMock).not.toHaveBeenCalled();
+  });
+
+  it('sends a signed-out deep link to sign-in with its exact callbackUrl', async () => {
+    getTokenMock.mockResolvedValue(null);
+
+    const response = await proxy(
+      new NextRequest('http://0.0.0.0:3000/uk/lists/42?from=mail'),
+    );
+
+    const location = new URL(response.headers.get('location')!);
+    expect(location.origin + location.pathname).toBe(
+      'http://localhost:3000/uk/login',
+    );
+    expect(location.searchParams.get('callbackUrl')).toBe(
+      'http://localhost:3000/uk/lists/42?from=mail',
+    );
+  });
+
+  it('hands a signed-in visitor at the home page to the app, not to sign-in', async () => {
+    getTokenMock.mockResolvedValue({
+      userId: 'login-user-1',
+      email: 'user@example.com',
+    });
+
+    const response = await proxy(new NextRequest('http://localhost:3000/en'));
+
+    expect(response.headers.get('location')).toBeNull();
     expect(intlMiddlewareMock).toHaveBeenCalledTimes(1);
   });
 });

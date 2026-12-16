@@ -397,6 +397,26 @@ describe.each(layouts)('layout: %s', (layout) => {
     ).toBeInTheDocument();
   });
 
+  it('settings page links to the Terms and the Privacy Policy', () => {
+    const { SettingsPage } = views;
+    renderWithProviders(
+      <SettingsPage
+        nav={nav}
+        locale="en"
+        appearance={appearance}
+        googleCalendarBanner={null}
+      />,
+    );
+
+    const legal = screen.getByRole('navigation', { name: 'Legal' });
+    expect(
+      within(legal).getByRole('link', { name: 'Terms of Use' }),
+    ).toHaveAttribute('href', '/terms');
+    expect(
+      within(legal).getByRole('link', { name: 'Privacy Policy' }),
+    ).toHaveAttribute('href', '/privacy');
+  });
+
   it('login page renders the sign-in form', async () => {
     const { LoginPage } = views;
     renderWithProviders(<LoginPage locale="en" appearance={appearance} />);
@@ -406,5 +426,13 @@ describe.each(layouts)('layout: %s', (layout) => {
         name: 'Continue to login.blonskyi.dev',
       }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/By continuing you accept the/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute(
+      'href',
+      '/terms',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Privacy Policy' }),
+    ).toHaveAttribute('href', '/privacy');
   });
 });

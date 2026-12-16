@@ -34,7 +34,11 @@ Responsibilities:
 - Acts as a BFF: the only public entry point, calls the backend GraphQL API server-side
 - Auth middleware (`proxy.ts`): decodes todolist's own Auth.js session JWT, redirects to the local
   sign-in page when it's absent, forwards the trusted identity headers when it isn't — plus
-  `next-intl` locale routing, same pattern as the hub's own middleware
+  `next-intl` locale routing, same pattern as the hub's own middleware. Only four pages load
+  without a session: the home page (`/[locale]`, which shows a public description of the app to a
+  signed-out visitor and the Lists overview to a signed-in one), sign-in, `/[locale]/terms` and
+  `/[locale]/privacy` (ADR-019; Google's OAuth verification needs the home page and the Privacy
+  Policy public)
 - Sign-in/sign-out UI of its own (`/[locale]/login`, header sign-out) as an OIDC client of
   `login.blonskyi.dev` — see [ADR-016](decisions.md)
 - Google Calendar OAuth callback route (`/api/google/calendar/callback`) — REST, not GraphQL, since
@@ -77,8 +81,9 @@ External systems:
 
 - **login (`login.blonskyi.dev`)** — the shared OpenID Provider for all `*.blonskyi.dev` projects.
   Todolist is a genuine, independent OIDC client of it (ADR-016): authorization code + PKCE via
-  Auth.js, RS256 tokens verified against login's JWKS. A valid todolist session already implies the
-  user is approved and has a `client_members` grant for `todolist` — no separate access-gate call.
+  Auth.js, RS256 tokens verified against login's JWKS. A valid todolist session already implies a
+  `client_members` grant for `todolist`, which login records on first sign-in for anyone it does not
+  block (ADR-019) — no separate access-gate call.
 - **Hub (`blonskyi.dev`)** — not called. The frontend's `HUB_URL` only builds a link back to it in
   the header. Sharing used to search the hub's member list; ADR-019 replaced that with invitation
   by exact email address.
@@ -100,7 +105,8 @@ External systems:
 User → todo.blonskyi.dev → frontend middleware (proxy.ts)
 → decode todolist's own Auth.js session JWT via getToken() (host-only `todolist.session-token`,
   no cookie ever shared with the hub or login)
-→ absent → redirect to todolist's own sign-in page, callbackUrl = the exact deep-link path
+→ absent → the home page, sign-in, Terms or Privacy render signed out; anything else redirects to
+  todolist's own sign-in page, callbackUrl = the exact deep-link path
 → sign-in page form POSTs to /api/auth/signin/login → Auth.js redirects to login's /authorize
   (PKCE + state) → login/Google → login redirects back to /api/auth/callback/login → Auth.js
   exchanges the code, verifies the ID token against login's JWKS, sets the session cookie
@@ -110,7 +116,8 @@ User → todo.blonskyi.dev → frontend middleware (proxy.ts)
 → backend finds the local shadow User row by identitySub, or claims the stub an invitation left for
   that (lower-cased) email, or creates one — never rebinding a row that already has an
   identitySub (ADR-003, ADR-019)
-  — login has already enforced approval + the todolist client_members grant before issuing a token
+  — login has already checked the user is not blocked and recorded the todolist client_members
+  grant before issuing a token
   at all, so no separate access-gate call is needed (ADR-016)
 
 The identity headers exist only on the hop from the frontend server to the backend. They are never
@@ -183,14 +190,23 @@ Authentication:
 Authorization:
 - List-level: Owner vs Collaborator, enforced in backend resolvers per
   [business-rules.md](../knowledge/business-rules.md) Rules 2–3
-- Project-level: login's `client_members` grant for `todolist` plus the user's own approved status,
-  both enforced by login itself before it ever issues a token — a valid todolist session already
+- Project-level: login's `client_members` grant for `todolist`, recorded automatically on first
+  sign-in for anyone not blocked (open registration, ADR-019) and checked by login itself before it
+  ever issues a token — a valid todolist session already
   implies this, so there is no separate access-gate call on the request hot path (ADR-016; this
   supersedes the old Rule 1 hub `project_access` gate, see `knowledge/business-rules.md`)
 
 Secrets Management:
 - Environment variables only, never committed; Google Calendar refresh/access tokens encrypted at
   rest in the `GoogleCalendarConnection` table
+
+---
+
+## Backups
+
+- The app runs on a Hetzner VPS. Its database is in the shared Postgres instance, whose daily dump
+  keeps the last 14 days on the same host (ADR-019). The Privacy Policy states both, so a change to
+  either changes that page too.
 
 ---
 

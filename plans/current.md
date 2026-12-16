@@ -242,7 +242,7 @@ Wave 1, in parallel:
 - [ ] **PL-1 Sharing by email.** Lists and templates invite an exact address, the hub client is gone,
       template collaborators consent once (Rules 4, 14)
 - [ ] **PL-2 Limits.** Caps, request throttling, and a secret between frontend and backend (Rule 30)
-- [ ] **PL-3 Public pages.** Signed-out home page, Terms, full Privacy Policy, links at sign-in
+- [x] **PL-3 Public pages.** Signed-out home page, Terms, full Privacy Policy, links at sign-in
 
 Wave 2, in parallel, after wave 1:
 - [ ] **PL-4 Account deletion** (Rule 31)
