@@ -250,7 +250,8 @@ Wave 2, in parallel, after wave 1:
 - [x] **PL-6 Calendar's own Google client**, gated until verified, with the submission pack (Rule 33)
 
 Wave 3:
-- [ ] **PL-7 Integration.** Full sign-up to sharing walkthrough, docs, launch checklist
+- [x] **PL-7 Integration.** Full sign-up to sharing walkthrough, docs, launch checklist
+      ([docs/launch.md](../docs/launch.md))
 
 Owner's steps:
 - [ ] Create the Google Cloud project, verify the domain, submit for verification

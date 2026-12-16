@@ -37,6 +37,11 @@ it needs production and nobody has run it yet.
    docker exec <postgres container> pg_dump -U postgres -Fc todo > todo-before-launch.dump
    ```
 
+5. **Deploy token.** On 2026-09-14 the deploy job could start a deployment but not read its result:
+   the Coolify token lacks the `read` ability, so the job goes red even when the deployment works
+   ([investigation](../reports/investigations/2026-09-14-deploy-reports-success-while-production-stays-stale.md)).
+   Give the `todo auto-deploy` token `read`, or check the deployment in Coolify by hand. Not run.
+
 ## 2. Environment, in Coolify
 
 Set these on the todolist resource before the merge. Old code ignores the new ones.
