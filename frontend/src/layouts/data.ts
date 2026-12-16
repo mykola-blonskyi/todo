@@ -24,7 +24,7 @@ export const fetchNavData = cache(async (): Promise<NavData> => {
     myListTemplates: TemplateOverview[];
   }>(
     `query NavData {
-      me { id email name googleCalendarConnected googleCalendarNeedsReconnect googleCalendarAvailable }
+      me { id email name googleCalendarConnected googleCalendarNeedsReconnect googleCalendarAvailable googleCalendarVerified }
       myLists {
         id
         title

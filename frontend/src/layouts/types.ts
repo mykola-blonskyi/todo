@@ -47,6 +47,7 @@ export interface CurrentUser {
   googleCalendarConnected: boolean;
   googleCalendarNeedsReconnect: boolean;
   googleCalendarAvailable: boolean;
+  googleCalendarVerified: boolean;
 }
 
 // What a shell needs to draw its navigation. null on unauthenticated pages

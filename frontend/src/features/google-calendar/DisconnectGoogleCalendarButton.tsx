@@ -5,7 +5,11 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@ui/components/button';
 import { disconnectGoogleCalendarAction } from './actions';
 
-export function DisconnectGoogleCalendarButton() {
+export function DisconnectGoogleCalendarButton({
+  canReconnect,
+}: {
+  canReconnect: boolean;
+}) {
   const t = useTranslations('Settings');
   const [isPending, startTransition] = useTransition();
   const [failed, setFailed] = useState(false);
@@ -17,7 +21,11 @@ export function DisconnectGoogleCalendarButton() {
         variant="destructive"
         disabled={isPending}
         onClick={() => {
-          if (!window.confirm(t('disconnectConfirm'))) {
+          if (
+            !window.confirm(
+              t(canReconnect ? 'disconnectConfirm' : 'disconnectConfirmFinal'),
+            )
+          ) {
             return;
           }
           startTransition(async () => {

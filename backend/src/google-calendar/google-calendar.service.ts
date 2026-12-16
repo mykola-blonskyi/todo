@@ -102,10 +102,11 @@ export class GoogleCalendarService {
   // Until Google verifies the project only existing connections may
   // reconnect (Rule 33); read at call time so tests can flip it.
   async canConnect(userId: string): Promise<boolean> {
-    return (
-      process.env.GOOGLE_CALENDAR_VERIFIED === 'true' ||
-      (await this.isConnected(userId))
-    );
+    return this.isVerified() || (await this.isConnected(userId));
+  }
+
+  isVerified(): boolean {
+    return process.env.GOOGLE_CALENDAR_VERIFIED === 'true';
   }
 
   // True once we've seen Google refuse the stored grant. The row is kept

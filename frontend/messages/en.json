@@ -39,6 +39,7 @@
     "connectError": "Couldn't connect Google Calendar. Please try again.",
     "disconnectButton": "Disconnect",
     "disconnectConfirm": "Disconnect Google Calendar? Calendar events already created stay in your Google Calendar, but lists won't sync until you connect again.",
+    "disconnectConfirmFinal": "Disconnect Google Calendar? Calendar events already created stay in your Google Calendar. While Google is still reviewing todolist, new connections are closed, so you won't be able to connect again until Google finishes.",
     "disconnectError": "Couldn't disconnect Google Calendar. Please try again.",
     "reconnectNeeded": "Reconnect needed",
     "reconnectExplanation": "Google no longer accepts todolist's access to your calendar. Events already created stay in your calendar, but lists won't sync until you reconnect.",
@@ -531,28 +532,6 @@
         }
       ]
     }
-  },
-  "Privacy": {
-    "title": "Privacy Policy",
-    "lastUpdated": "Last updated: September 10, 2026",
-    "intro": "todolist (todo.blonskyi.dev) is a personal to-do list app. This page explains, specifically, what happens to your data when you connect your Google Calendar.",
-    "accessTitle": "What we access",
-    "accessBody": "When you connect Google Calendar, todolist requests permission only to create, update, and delete the specific calendar events it creates on your behalf (the \"calendar.events\" scope). It never reads, lists, or otherwise uses any other event already on your calendar, and it never accesses any other Google data - not your calendar settings, other calendars, free/busy information, email, or files.",
-    "purposeTitle": "Why we access it",
-    "purposeBody": "Connecting Google Calendar lets you push a copy of a to-do list - its title and a checklist of its tasks - into your primary Google Calendar as a single all-day event, so its due date shows up alongside your other events. Sync only happens when you click \"Sync to Google Calendar\" for a specific list. todolist never reads Google Calendar data back, and never syncs anything automatically.",
-    "storageTitle": "How we store it",
-    "storageBody": "Your Google access and refresh tokens are encrypted (AES-256-GCM) before being stored in todolist's own database. They are never transmitted to, or shared with, any third party, and are never used for advertising or profiling.",
-    "retentionTitle": "How long we keep it",
-    "retentionBody": "Tokens are kept until you disconnect Google Calendar in Settings or delete your todolist account. Disconnecting revokes todolist's access at Google and deletes the stored tokens; calendar events created by earlier syncs stay in your Google Calendar. An event stays there until you remove it yourself, or until the corresponding list is deleted in todolist, which removes the matching event automatically.",
-    "revokeTitle": "How to disconnect",
-    "revokeBody": "You can disconnect Google Calendar at any time from Settings in todolist. You can also revoke access directly from your Google Account, at:",
-    "sharingTitle": "Sharing with third parties",
-    "sharingBody": "todolist does not sell, rent, or share your Google user data with any third party. It is used only to provide the Calendar sync feature described above.",
-    "changesTitle": "Changes to this policy",
-    "changesBody": "This policy may be updated as the app changes. Any change affecting how Google user data is handled will be reflected here, with the date above updated accordingly.",
-    "contactTitle": "Contact",
-    "contactBody": "Questions about this policy, or about your data, can be sent to:",
-    "backToSettings": "Back to Settings"
   },
   "Limits": {
     "titleLength": "That is longer than {count} characters, the most allowed. Shorten it and try again.",

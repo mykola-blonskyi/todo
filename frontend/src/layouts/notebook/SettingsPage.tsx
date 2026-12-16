@@ -36,6 +36,7 @@ export function SettingsPage({
             connected={nav.user.googleCalendarConnected}
             needsReconnect={nav.user.googleCalendarNeedsReconnect}
             available={nav.user.googleCalendarAvailable}
+            verified={nav.user.googleCalendarVerified}
             banner={googleCalendarBanner}
             className="mt-6 text-sm"
           />

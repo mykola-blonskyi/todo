@@ -427,5 +427,5 @@ The backend enforces this in the connect mutation, before anything is sent to Go
 on only once Google has approved the scope (docs/google-verification.md).
 
 Disconnecting deletes the GoogleCalendarConnection (Rule 27), so a User who disconnects while the
-gate is closed cannot connect again until it opens. A User whose connection needs a reconnect
+gate is closed cannot connect again until it opens, and the Disconnect confirmation says so. A User whose connection needs a reconnect
 (Rule 29) still has the row and may reconnect.

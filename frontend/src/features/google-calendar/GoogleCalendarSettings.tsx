@@ -13,6 +13,9 @@ interface GoogleCalendarSettingsProps {
   // False until Google verifies todolist's Calendar project, for Users who
   // have never connected (Rule 33). A connected User is always available.
   available: boolean;
+  // Whether the Rule 33 gate is open; while closed a Disconnect cannot be
+  // followed by a new connect, and the confirmation says so.
+  verified: boolean;
   banner: 'connected' | 'error' | null;
   className?: string;
 }
@@ -23,6 +26,7 @@ export function GoogleCalendarSettings({
   connected,
   needsReconnect = false,
   available,
+  verified,
   banner,
   className,
 }: GoogleCalendarSettingsProps) {
@@ -50,14 +54,14 @@ export function GoogleCalendarSettings({
             {t('reconnectExplanation')}
           </p>
           <ConnectLink label={t('reconnectButton')} />
-          <DisconnectGoogleCalendarButton />
+          <DisconnectGoogleCalendarButton canReconnect={verified} />
         </>
       ) : (
         <>
           <Badge variant="secondary" className="self-start">
             {t('connected')}
           </Badge>
-          <DisconnectGoogleCalendarButton />
+          <DisconnectGoogleCalendarButton canReconnect={verified} />
         </>
       )}
     </div>

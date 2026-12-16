@@ -727,10 +727,13 @@ describe('Google Calendar verification gate (Rule 33)', () => {
   }
 
   function available() {
-    return graphql<{ me: { googleCalendarAvailable: boolean } }>(`
+    return graphql<{
+      me: { googleCalendarAvailable: boolean; googleCalendarVerified: boolean };
+    }>(`
       query {
         me {
           googleCalendarAvailable
+          googleCalendarVerified
         }
       }
     `);
@@ -774,7 +777,10 @@ describe('Google Calendar verification gate (Rule 33)', () => {
     expect(body.errors?.[0].extensions.code).toBe('FORBIDDEN');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await storedConnection()).toBeNull();
-    expect((await available()).data?.me.googleCalendarAvailable).toBe(false);
+    expect((await available()).data?.me).toEqual({
+      googleCalendarAvailable: false,
+      googleCalendarVerified: false,
+    });
   });
 
   it('lets an existing connection reconnect while the gate is closed', async () => {
@@ -806,7 +812,10 @@ describe('Google Calendar verification gate (Rule 33)', () => {
     process.env.GOOGLE_CALENDAR_VERIFIED = 'true';
     mockTokens();
 
-    expect((await available()).data?.me.googleCalendarAvailable).toBe(true);
+    expect((await available()).data?.me).toEqual({
+      googleCalendarAvailable: true,
+      googleCalendarVerified: true,
+    });
     const body = await connect();
 
     expect(body.errors).toBeUndefined();

@@ -20,8 +20,11 @@ when a step here no longer matches what you see, Google's page wins.
 - **Scope:** `https://www.googleapis.com/auth/calendar.events.owned`
 
 When the client changes, every existing connection stops refreshing. Google answers the refresh
-with `unauthorized_client`. todolist then marks the connection *Reconnect needed* (Rule 29) the
-next time it is used. These Users keep their row, so the gate still lets them reconnect.
+with `unauthorized_client`, and todolist marks the connection *Reconnect needed* (Rule 29). Nothing
+checks in the background: Settings keeps showing *Connected* until something uses the connection
+after its access token expires, at most an hour after the switch. In practice that is the User's
+next Sync, which fails with "needs to be reconnected" and links to Settings, where *Reconnect* now
+appears. These Users keep their row, so the gate still lets them reconnect.
 
 A wrong secret or an unknown client id answers `invalid_client` instead. That flags nobody, and
 every sync fails with a generic error until the configuration is fixed. A valid id and secret of
@@ -62,7 +65,10 @@ All of this is in the Google Cloud console, under **Google Auth Platform**
 An unverified app in production shows Google's "unverified app" screen. It is also capped at 100
 new users over the project's whole life, and Google cannot reset the cap
 ([user cap](https://support.google.com/cloud/answer/7454865)). The gate exists so the cap is not
-spent before verification: only people who were already connected can connect meanwhile.
+spent before verification: only people who were already connected can connect meanwhile. Each of
+them who reconnects is new to this project and does count, so before the switch check that the
+number of connections is well under 100:
+`SELECT count(*) FROM "GoogleCalendarConnection";`
 
 ## 2. Verify the domain
 
@@ -84,12 +90,15 @@ values, and new connections are refused from the start.
    only already-connected people can connect.
 2. In Coolify, change `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the new client's values,
    then redeploy. The frontend needs the new id too, because it builds Google's consent URL.
-3. Open Settings yourself. Within an hour the old connection shows *Reconnect needed*, once its
-   access token expires and the refresh fails. Reconnect. You should see todolist's own consent
-   screen, with the unverified-app warning, asking for the narrower scope.
-4. Sync a List with a due date and check the event in Google Calendar. This is the first real
-   Calendar call with `calendar.events.owned`; until now everything ran against a mock.
-5. Optional cleanup, after a day: remove `https://todo.blonskyi.dev/api/google/calendar/callback`
+3. An hour after the redeploy, press **Sync to Google Calendar** on a List with a due date. It
+   fails with "needs to be reconnected", and Settings now shows *Reconnect needed*. If you want to
+   record the demo video (section 6) in the same sitting, stop here and record it now: its step 3
+   is this Reconnect.
+4. Otherwise press **Reconnect**. You should see todolist's own consent screen, with the
+   unverified-app warning, asking for the narrower scope.
+5. Sync the List again and check the event in Google Calendar. This is the first real Calendar
+   call with `calendar.events.owned`; until now everything ran against a mock.
+6. Optional cleanup, after a day: remove `https://todo.blonskyi.dev/api/google/calendar/callback`
    from the hub's client. Do not delete the hub's client itself, because login uses it.
 
 ## 4. Submit for verification
@@ -139,17 +148,22 @@ the address bar, and the feature that uses each scope
 size where the address bar is readable. Set the interface to English, and the consent screen's
 language picker to English too.
 
-The recording needs an account that is allowed to connect while the gate is closed: one that
-already has a connection, even one showing *Reconnect needed*. Your own account after step 3.3
-qualifies. Do not press Disconnect before recording, because that deletes the connection and the
-gate then refuses it. If no such account exists, set `GOOGLE_CALENDAR_VERIFIED=true` only for the
-few minutes of the recording, then set it back. Anyone who connects in that window counts toward the
+The recording needs the consent screen, so start from an account whose Settings shows
+*Reconnect needed*: a healthy connection offers only Disconnect, and Disconnect deletes the
+connection, after which the gate refuses that account. Two ways to get there:
+
+- Your own account at step 3.3 of section 3, before you reconnect.
+- If you already reconnected: remove todolist at `https://myaccount.google.com/connections`,
+  then press Sync on a List. Google answers 401, and Settings shows *Reconnect needed*.
+
+Only if no account has a connection at all, set `GOOGLE_CALENDAR_VERIFIED=true` for the few
+minutes of the recording, then set it back. Anyone who connects in that window counts toward the
 100-user cap.
 
 1. Open `https://todo.blonskyi.dev/en` signed out. Scroll the home page past the Google Calendar
    paragraph, and click the Privacy Policy link. Scroll to its Google Calendar section.
 2. Sign in. Open a List, give it a due date, and add two or three tasks.
-3. Open **Settings**. Show the Google Calendar section, then press **Connect** (or **Reconnect**).
+3. Open **Settings**. Show the Google Calendar section, then press **Reconnect** (or **Connect**).
 4. On Google's account chooser and consent screen, **pause** and zoom on the address bar. Show
    `client_id=` with the client id, then the app name `todolist`, the requested permission, the
    home page and the privacy policy links. Accept.
