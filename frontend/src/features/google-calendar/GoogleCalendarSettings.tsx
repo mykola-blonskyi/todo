@@ -6,10 +6,13 @@ import { DisconnectGoogleCalendarButton } from './DisconnectGoogleCalendarButton
 
 interface GoogleCalendarSettingsProps {
   connected: boolean;
-  // Connected, but Google no longer honours the grant - the User revoked it
-  // from their Google Account (Rule 29). Only a reconnect fixes it, so the
+  // Connected, but Google no longer honours the grant - revoked from the
+  // User's Google Account, or issued to our previous OAuth client (Rule 29). Only a reconnect fixes it, so the
   // section says so instead of showing a plain "Connected" badge.
   needsReconnect?: boolean;
+  // False until Google verifies todolist's Calendar project, for Users who
+  // have never connected (Rule 33). A connected User is always available.
+  available: boolean;
   banner: 'connected' | 'error' | null;
   className?: string;
 }
@@ -19,6 +22,7 @@ interface GoogleCalendarSettingsProps {
 export function GoogleCalendarSettings({
   connected,
   needsReconnect = false,
+  available,
   banner,
   className,
 }: GoogleCalendarSettingsProps) {
@@ -32,7 +36,11 @@ export function GoogleCalendarSettings({
         <p className="text-sm text-destructive">{t('connectError')}</p>
       ) : null}
       {!connected ? (
-        <ConnectLink label={t('connectButton')} />
+        available ? (
+          <ConnectLink label={t('connectButton')} />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t('notAvailable')}</p>
+        )
       ) : needsReconnect ? (
         <>
           <Badge variant="destructive" className="self-start">

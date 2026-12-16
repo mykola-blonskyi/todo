@@ -3,7 +3,10 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
-import { decryptToken } from '../src/google-calendar/token-encryption';
+import {
+  decryptToken,
+  encryptToken,
+} from '../src/google-calendar/token-encryption';
 import { testDb } from './setup/db';
 import { backendSecretHeader } from './setup/backend-secret';
 
@@ -39,6 +42,7 @@ describe('Google Calendar connect (GraphQL)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
+    process.env.GOOGLE_CALENDAR_VERIFIED = 'true';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -48,6 +52,7 @@ describe('Google Calendar connect (GraphQL)', () => {
   });
 
   afterEach(async () => {
+    delete process.env.GOOGLE_CALENDAR_VERIFIED;
     await app.close();
     jest.restoreAllMocks();
   });
@@ -71,7 +76,7 @@ describe('Google Calendar connect (GraphQL)', () => {
       access_token: 'plain-access-token',
       refresh_token: 'plain-refresh-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
 
     const connectBody = await graphql<{ connectGoogleCalendar: boolean }>(
@@ -123,7 +128,7 @@ describe('Google Calendar connect (GraphQL)', () => {
       access_token: 'plain-access-token',
       refresh_token: 'plain-refresh-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
 
     await graphql(
@@ -186,7 +191,7 @@ describe('Google Calendar connect (GraphQL)', () => {
       access_token: 'first-access-token',
       refresh_token: 'first-refresh-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
     await graphql(
       `
@@ -204,7 +209,7 @@ describe('Google Calendar connect (GraphQL)', () => {
       access_token: 'second-access-token',
       refresh_token: 'second-refresh-token',
       expires_in: 7200,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
     await graphql(
       `
@@ -238,7 +243,7 @@ describe('Google Calendar connect (GraphQL)', () => {
       access_token: 'first-access-token',
       refresh_token: 'first-refresh-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
     await graphql(
       `
@@ -255,7 +260,7 @@ describe('Google Calendar connect (GraphQL)', () => {
     mockTokenExchange({
       access_token: 'second-access-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
     const body = await graphql<{ connectGoogleCalendar: boolean }>(
       `
@@ -286,7 +291,7 @@ describe('Google Calendar connect (GraphQL)', () => {
     mockTokenExchange({
       access_token: 'plain-access-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
 
     const body = await graphql<{ connectGoogleCalendar: boolean }>(
@@ -318,6 +323,7 @@ describe('Google Calendar disconnect (GraphQL)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
+    process.env.GOOGLE_CALENDAR_VERIFIED = 'true';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -327,6 +333,7 @@ describe('Google Calendar disconnect (GraphQL)', () => {
   });
 
   afterEach(async () => {
+    delete process.env.GOOGLE_CALENDAR_VERIFIED;
     await app.close();
     jest.restoreAllMocks();
   });
@@ -370,7 +377,7 @@ describe('Google Calendar disconnect (GraphQL)', () => {
       access_token: 'plain-access-token',
       refresh_token: 'plain-refresh-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
     const body = await graphql<{ connectGoogleCalendar: boolean }>(
       CONNECT,
@@ -485,6 +492,7 @@ describe('Google Calendar revoked grant (GraphQL)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
+    process.env.GOOGLE_CALENDAR_VERIFIED = 'true';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -494,6 +502,7 @@ describe('Google Calendar revoked grant (GraphQL)', () => {
   });
 
   afterEach(async () => {
+    delete process.env.GOOGLE_CALENDAR_VERIFIED;
     await app.close();
     jest.restoreAllMocks();
   });
@@ -540,7 +549,7 @@ describe('Google Calendar revoked grant (GraphQL)', () => {
       access_token: 'plain-access-token',
       refresh_token: 'plain-refresh-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
     const body = await graphql<{ connectGoogleCalendar: boolean }>(
       CONNECT,
@@ -596,6 +605,30 @@ describe('Google Calendar revoked grant (GraphQL)', () => {
     expect(meBody.data?.me.googleCalendarNeedsReconnect).toBe(true);
   });
 
+  it('flags the connection when the refresh token belongs to our previous OAuth client', async () => {
+    const owner = asUser('owner-1', 'owner@example.com');
+    const user = await connect(owner);
+    await expireAccessToken(user.id);
+    // What Google answers once GOOGLE_CLIENT_ID/SECRET point at todolist's
+    // own project and the stored token was issued to the hub's (ADR-019).
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: 'unauthorized_client',
+          error_description: 'Unauthorized',
+        }),
+        { status: 401 },
+      ),
+    );
+
+    const syncBody = await syncAList(user.id, owner);
+    expect(syncBody.errors?.[0]).toBeDefined();
+
+    const meBody = await graphql<MeResponse>(ME, owner);
+    expect(meBody.data?.me.googleCalendarConnected).toBe(true);
+    expect(meBody.data?.me.googleCalendarNeedsReconnect).toBe(true);
+  });
+
   it('flags the connection when the Calendar API itself answers 401', async () => {
     const owner = asUser('owner-1', 'owner@example.com');
     const user = await connect(owner);
@@ -617,7 +650,7 @@ describe('Google Calendar revoked grant (GraphQL)', () => {
     expect(meBody.data?.me.googleCalendarNeedsReconnect).toBe(true);
   });
 
-  it('leaves the connection alone when the refresh fails for another reason', async () => {
+  it('leaves the connection alone when our own client id or secret is wrong', async () => {
     const owner = asUser('owner-1', 'owner@example.com');
     const user = await connect(owner);
     await expireAccessToken(user.id);
@@ -661,5 +694,123 @@ describe('Google Calendar revoked grant (GraphQL)', () => {
     const meBody = await graphql<MeResponse>(ME, owner);
     expect(meBody.data?.me.googleCalendarConnected).toBe(false);
     expect(meBody.data?.me.googleCalendarNeedsReconnect).toBe(false);
+  });
+});
+
+describe('Google Calendar verification gate (Rule 33)', () => {
+  let app: INestApplication<App>;
+
+  beforeEach(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    await app.init();
+  });
+
+  afterEach(async () => {
+    delete process.env.GOOGLE_CALENDAR_VERIFIED;
+    await app.close();
+    jest.restoreAllMocks();
+  });
+
+  const owner = { 'x-user-id': 'owner-1', 'x-user-email': 'owner@example.com' };
+
+  async function graphql<T>(query: string) {
+    const res = await request(app.getHttpServer())
+      .post('/graphql')
+      .set(backendSecretHeader)
+      .set(owner)
+      .send({ query });
+    return res.body as GraphQLResponse<T>;
+  }
+
+  function available() {
+    return graphql<{ me: { googleCalendarAvailable: boolean } }>(`
+      query {
+        me {
+          googleCalendarAvailable
+        }
+      }
+    `);
+  }
+
+  function connect() {
+    return graphql<{ connectGoogleCalendar: boolean }>(`
+      mutation {
+        connectGoogleCalendar(
+          code: "auth-code"
+          redirectUri: "https://example.com/callback"
+        )
+      }
+    `);
+  }
+
+  function mockTokens() {
+    return mockTokenExchange({
+      access_token: 'new-access-token',
+      refresh_token: 'new-refresh-token',
+      expires_in: 3600,
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
+    });
+  }
+
+  async function storedConnection() {
+    const user = await testDb.user.findUniqueOrThrow({
+      where: { identitySub: 'owner-1' },
+    });
+    return testDb.googleCalendarConnection.findUnique({
+      where: { userId: user.id },
+    });
+  }
+
+  it('refuses a first connect while the gate is closed, without calling Google', async () => {
+    const fetchMock = mockTokens();
+
+    const body = await connect();
+
+    expect(body.data).toBeNull();
+    expect(body.errors?.[0].extensions.code).toBe('FORBIDDEN');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await storedConnection()).toBeNull();
+    expect((await available()).data?.me.googleCalendarAvailable).toBe(false);
+  });
+
+  it('lets an existing connection reconnect while the gate is closed', async () => {
+    await available();
+    const user = await testDb.user.findUniqueOrThrow({
+      where: { identitySub: 'owner-1' },
+    });
+    await testDb.googleCalendarConnection.create({
+      data: {
+        userId: user.id,
+        accessToken: encryptToken('old-access-token'),
+        refreshToken: encryptToken('old-refresh-token'),
+        expiresAt: new Date(Date.now() + 3600 * 1000),
+        scope: 'https://www.googleapis.com/auth/calendar.events.owned',
+      },
+    });
+    mockTokens();
+
+    expect((await available()).data?.me.googleCalendarAvailable).toBe(true);
+    const body = await connect();
+
+    expect(body.errors).toBeUndefined();
+    expect(body.data?.connectGoogleCalendar).toBe(true);
+    const connection = await storedConnection();
+    expect(decryptToken(connection!.accessToken)).toBe('new-access-token');
+  });
+
+  it('opens a first connect to everyone once the gate is open', async () => {
+    process.env.GOOGLE_CALENDAR_VERIFIED = 'true';
+    mockTokens();
+
+    expect((await available()).data?.me.googleCalendarAvailable).toBe(true);
+    const body = await connect();
+
+    expect(body.errors).toBeUndefined();
+    expect(body.data?.connectGoogleCalendar).toBe(true);
+    expect(await storedConnection()).not.toBeNull();
   });
 });

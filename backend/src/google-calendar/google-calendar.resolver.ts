@@ -32,6 +32,11 @@ export class GoogleCalendarResolver {
     return this.googleCalendarService.needsReconnect(user.id);
   }
 
+  @ResolveField(() => Boolean)
+  googleCalendarAvailable(@Parent() user: User) {
+    return this.googleCalendarService.canConnect(user.id);
+  }
+
   @Mutation(() => Boolean)
   async connectGoogleCalendar(
     @CurrentUser() identity: Identity,

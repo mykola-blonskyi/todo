@@ -12,6 +12,7 @@ const envSchema = z.object({
       message: 'must be base64 that decodes to 32 bytes',
     }),
   BACKEND_SECRET: z.string().min(32),
+  GOOGLE_CALENDAR_VERIFIED: z.enum(['true', 'false']).optional(),
   PORT: z.coerce.number().int().positive().optional(),
 });
 

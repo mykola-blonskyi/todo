@@ -13,7 +13,9 @@ const disconnectMock = vi.mocked(disconnectGoogleCalendarAction);
 
 describe('GoogleCalendarSettings', () => {
   it('offers Disconnect (and no Connect link) once connected', () => {
-    renderWithIntl(<GoogleCalendarSettings connected banner={null} />);
+    renderWithIntl(
+      <GoogleCalendarSettings available connected banner={null} />,
+    );
 
     expect(screen.getByText('Connected')).toBeInTheDocument();
     expect(
@@ -25,7 +27,9 @@ describe('GoogleCalendarSettings', () => {
   });
 
   it('offers Connect (and no Disconnect button) while not connected', () => {
-    renderWithIntl(<GoogleCalendarSettings connected={false} banner={null} />);
+    renderWithIntl(
+      <GoogleCalendarSettings available connected={false} banner={null} />,
+    );
 
     expect(
       screen.getByRole('link', { name: 'Connect Google Calendar' }),
@@ -35,9 +39,29 @@ describe('GoogleCalendarSettings', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('says Calendar is not available yet instead of offering Connect when refused (Rule 33)', () => {
+    renderWithIntl(
+      <GoogleCalendarSettings
+        available={false}
+        connected={false}
+        banner={null}
+      />,
+    );
+
+    expect(
+      screen.getByText(/Connecting Google Calendar isn't available yet/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('asks for a reconnect instead of claiming Connected once the grant is revoked', () => {
     renderWithIntl(
-      <GoogleCalendarSettings connected needsReconnect banner={null} />,
+      <GoogleCalendarSettings
+        available
+        connected
+        needsReconnect
+        banner={null}
+      />,
     );
 
     expect(screen.getByText('Reconnect needed')).toBeInTheDocument();
@@ -57,7 +81,9 @@ describe('GoogleCalendarSettings', () => {
     disconnectMock.mockResolvedValue(undefined);
     vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
 
-    renderWithIntl(<GoogleCalendarSettings connected banner={null} />);
+    renderWithIntl(
+      <GoogleCalendarSettings available connected banner={null} />,
+    );
     await user.click(screen.getByRole('button', { name: 'Disconnect' }));
 
     expect(disconnectMock).not.toHaveBeenCalled();
@@ -69,7 +95,9 @@ describe('GoogleCalendarSettings', () => {
     disconnectMock.mockResolvedValue(undefined);
     vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
 
-    renderWithIntl(<GoogleCalendarSettings connected banner={null} />);
+    renderWithIntl(
+      <GoogleCalendarSettings available connected banner={null} />,
+    );
     await user.click(screen.getByRole('button', { name: 'Disconnect' }));
 
     expect(disconnectMock).toHaveBeenCalled();
@@ -81,7 +109,9 @@ describe('GoogleCalendarSettings', () => {
     disconnectMock.mockRejectedValue(new Error('boom'));
     vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
 
-    renderWithIntl(<GoogleCalendarSettings connected banner={null} />);
+    renderWithIntl(
+      <GoogleCalendarSettings available connected banner={null} />,
+    );
     await user.click(screen.getByRole('button', { name: 'Disconnect' }));
 
     expect(

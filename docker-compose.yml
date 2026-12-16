@@ -27,6 +27,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?}
+      # Opens Calendar connect to everyone once Google verifies the project (Rule 33).
+      GOOGLE_CALENDAR_VERIFIED: ${GOOGLE_CALENDAR_VERIFIED:-false}
       # Shared with the frontend below - one panel entry feeds both (ADR-019).
       BACKEND_SECRET: ${BACKEND_SECRET:?}
       PORT: 4000

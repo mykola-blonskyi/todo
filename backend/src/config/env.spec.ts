@@ -43,6 +43,21 @@ describe('validateEnv', () => {
     ).toThrow('HUB_URL');
   });
 
+  it('accepts GOOGLE_CALENDAR_VERIFIED as true or false', () => {
+    expect(() =>
+      validateEnv({ ...valid, GOOGLE_CALENDAR_VERIFIED: 'true' }),
+    ).not.toThrow();
+    expect(() =>
+      validateEnv({ ...valid, GOOGLE_CALENDAR_VERIFIED: 'false' }),
+    ).not.toThrow();
+  });
+
+  it('rejects a GOOGLE_CALENDAR_VERIFIED that is not true or false', () => {
+    expect(() =>
+      validateEnv({ ...valid, GOOGLE_CALENDAR_VERIFIED: 'yes' }),
+    ).toThrow('GOOGLE_CALENDAR_VERIFIED');
+  });
+
   it('leaves variables it does not own alone', () => {
     const result = validateEnv({ ...valid, UNRELATED: 'kept' });
 

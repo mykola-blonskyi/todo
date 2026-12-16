@@ -39,6 +39,7 @@ describe('Calendar sync (GraphQL)', () => {
   let deleteEvent: jest.Mock;
 
   beforeEach(async () => {
+    process.env.GOOGLE_CALENDAR_VERIFIED = 'true';
     upsertEvent = jest.fn().mockResolvedValue({
       eventId: 'event-1',
       calendarId: 'primary',
@@ -58,6 +59,7 @@ describe('Calendar sync (GraphQL)', () => {
   });
 
   afterEach(async () => {
+    delete process.env.GOOGLE_CALENDAR_VERIFIED;
     await app.close();
     jest.restoreAllMocks();
   });
@@ -115,7 +117,7 @@ describe('Calendar sync (GraphQL)', () => {
       access_token: 'plain-access-token',
       refresh_token: 'plain-refresh-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
     await graphql(
       `
@@ -350,7 +352,7 @@ describe('Calendar sync (GraphQL)', () => {
     mockTokenExchange({
       access_token: 'refreshed-access-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
 
     const body = await graphql<{ syncListToCalendar: boolean }>(
