@@ -3,6 +3,7 @@ import { Task } from '../tasks/task.model';
 import { PublicUser } from '../users/public-user.model';
 import { Comment } from '../comments/comment.model';
 import { Category } from '../categories/category.model';
+import { Invitation } from '../list-shares/invitation.model';
 
 @ObjectType()
 export class List {
@@ -31,6 +32,10 @@ export class List {
 
   @Field(() => [PublicUser])
   collaborators?: PublicUser[];
+
+  // Pending and declined invitations, for the Owner only; [] for anyone else.
+  @Field(() => [Invitation])
+  invitations?: Invitation[];
 
   @Field(() => [Comment])
   comments?: Comment[];

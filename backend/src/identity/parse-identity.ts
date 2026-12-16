@@ -7,14 +7,10 @@ import { Identity } from './identity.types';
 // throwing so each caller picks its own error.
 export function parseIdentity(req: Request): Identity | null {
   const identitySub = req.headers['x-user-id'];
-  const email = req.headers['x-user-email'];
+  const rawEmail = req.headers['x-user-email'];
+  const email = typeof rawEmail === 'string' ? normalizeEmail(rawEmail) : '';
 
-  if (
-    typeof identitySub !== 'string' ||
-    !identitySub ||
-    typeof email !== 'string' ||
-    !email
-  ) {
+  if (typeof identitySub !== 'string' || !identitySub || !email) {
     return null;
   }
 
@@ -37,4 +33,11 @@ function decodeHeader(value: string | string[] | undefined) {
   } catch {
     return undefined;
   }
+}
+
+// The one form an address is stored and compared in (the users table's CHECK
+// constraint enforces it), so `Bob@Example.com` and `bob@example.com` are one
+// person.
+export function normalizeEmail(email: string) {
+  return email.trim().toLowerCase();
 }

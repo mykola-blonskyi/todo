@@ -68,7 +68,7 @@ new users over the project's whole life, and Google cannot reset the cap
 spent before verification: only people who were already connected can connect meanwhile. Each of
 them who reconnects is new to this project and does count, so before the switch check that the
 number of connections is well under 100:
-`SELECT count(*) FROM "GoogleCalendarConnection";`
+`SELECT count(*) FROM google_calendar_connections;`
 
 ## 2. Verify the domain
 

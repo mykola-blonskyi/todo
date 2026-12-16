@@ -10,6 +10,8 @@ import { CalendarSyncService } from '../google-calendar/calendar-sync.service';
 import { ListShareStatus } from '@prisma/client';
 import { BulkDeleteResult } from '../graphql/bulk-delete-result.model';
 import { bulkDelete } from '../graphql/bulk-delete';
+import { INVITATION_STATUSES, toInvitation } from '../list-shares/invitation';
+import { Invitation } from '../list-shares/invitation.model';
 import {
   LIMITS,
   LimitReachedException,
@@ -211,6 +213,26 @@ export class ListsService {
         existing.push(share.user);
       } else {
         byListId.set(share.listId, [share.user]);
+      }
+    }
+    return byListId;
+  }
+
+  // For the invitationsByListId DataLoader - what the Owner sees of everyone
+  // who has not accepted (Rule 4).
+  async invitationsByListIds(listIds: string[]) {
+    const shares = await this.prisma.listShare.findMany({
+      where: { listId: { in: listIds }, status: { in: INVITATION_STATUSES } },
+      orderBy: { invitedAt: 'asc' },
+    });
+
+    const byListId = new Map<string, Invitation[]>();
+    for (const share of shares) {
+      const existing = byListId.get(share.listId);
+      if (existing) {
+        existing.push(toInvitation(share));
+      } else {
+        byListId.set(share.listId, [toInvitation(share)]);
       }
     }
     return byListId;

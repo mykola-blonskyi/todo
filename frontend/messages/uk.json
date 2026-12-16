@@ -99,11 +99,6 @@
   },
   "Sharing": {
     "title": "Поділитися",
-    "searchLabel": "Знайти людину, щоб запросити",
-    "searchPlaceholder": "Пошук за іменем або email",
-    "noResults": "Збігів для «{query}» не знайдено",
-    "searchError": "Не вдалося виконати пошук. Спробуйте ще раз за мить.",
-    "invited": "Запрошено {name}",
     "pendingInvitesTitle": "Очікувані запрошення",
     "acceptButton": "Прийняти",
     "declineButton": "Відхилити",
@@ -111,7 +106,15 @@
     "removeButton": "Видалити",
     "leaveButton": "Покинути",
     "inviteError": "Не вдалося надіслати запрошення. Спробуйте ще раз за мить.",
-    "resultCount": "{count, plural, =0 {Немає збігів} one {# збіг} few {# збіги} many {# збігів} other {# збігу}}"
+    "emailLabel": "Адреса електронної пошти",
+    "emailPlaceholder": "name@example.com",
+    "inviteButton": "Запросити",
+    "inviteSent": "Запрошення надіслано на {email}",
+    "inviteInvalid": "Введіть повну адресу електронної пошти іншої людини.",
+    "inviteDeclined": "Ця людина вже відхилила попереднє запрошення сюди.",
+    "statusPending": "Очікує відповіді",
+    "statusDeclined": "Відхилено",
+    "templateInvite": "Шаблон"
   },
   "Comments": {
     "title": "Коментарі",
@@ -165,13 +168,7 @@
     "statusActive": "Активний",
     "statusPaused": "Призупинено",
     "collaboratorsTitle": "Учасники за замовчуванням",
-    "collaboratorSearchLabel": "Знайти людину, щоб додати",
-    "collaboratorSearchPlaceholder": "Пошук за іменем або email",
-    "collaboratorSearchError": "Не вдалося виконати пошук. Спробуйте ще раз за мить.",
-    "noResults": "Збігів для «{query}» не знайдено",
-    "added": "Додано {name}",
-    "removeCollaboratorButton": "Видалити",
-    "addCollaboratorError": "Не вдалося додати цю людину. Спробуйте ще раз за мить."
+    "removeCollaboratorButton": "Видалити"
   },
   "Categories": {
     "title": "Категорії",
@@ -540,6 +537,7 @@
     "checklistEntries": "У шаблоні може бути не більше {count, plural, one {# завдання} few {# завдань} many {# завдань} other {# завдання}}. Приберіть зайві й спробуйте ще раз.",
     "listsPerUser": "У вас {count, plural, one {# список} few {# списки} many {# списків} other {# списку}} — це максимум, архівні не враховуються. Видаліть один, щоб створити новий.",
     "templatesPerUser": "У вас {count, plural, one {# шаблон} few {# шаблони} many {# шаблонів} other {# шаблону}} — це максимум. Видаліть один, щоб створити новий.",
-    "requestsPerMinute": "Забагато змін за короткий час. Зачекайте хвилину й спробуйте ще раз."
+    "requestsPerMinute": "Забагато змін за короткий час. Зачекайте хвилину й спробуйте ще раз.",
+    "invitationsPerDay": "Досягнуто ліміту: {count, plural, one {# запрошення} other {# запрошень}} за 24 години. Спробуйте пізніше."
   }
 }

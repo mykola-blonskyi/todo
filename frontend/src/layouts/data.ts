@@ -19,7 +19,8 @@ export const fetchNavData = cache(async (): Promise<NavData> => {
   const data = await graphqlFetch<{
     me: CurrentUser;
     myLists: ListOverview[];
-    pendingInvites: PendingInvite[];
+    pendingInvites: { id: string; list: { title: string } }[];
+    pendingTemplateInvites: { id: string; template: { title: string } }[];
     myCategories: Category[];
     myListTemplates: TemplateOverview[];
   }>(
@@ -38,7 +39,8 @@ export const fetchNavData = cache(async (): Promise<NavData> => {
         tasks { id title done dueDate }
         collaborators { id email name image }
       }
-      pendingInvites { id invitedAt list { id title } }
+      pendingInvites { id list { title } }
+      pendingTemplateInvites { id template { title } }
       myCategories { id name createdAt }
       myListTemplates { id title status }
     }`,
@@ -48,7 +50,18 @@ export const fetchNavData = cache(async (): Promise<NavData> => {
     user: data.me,
     lists: data.myLists,
     categories: data.myCategories,
-    pendingInvites: data.pendingInvites,
+    pendingInvites: [
+      ...data.pendingInvites.map(({ id, list }): PendingInvite => ({
+        id,
+        kind: 'list',
+        title: list.title,
+      })),
+      ...data.pendingTemplateInvites.map(({ id, template }): PendingInvite => ({
+        id,
+        kind: 'template',
+        title: template.title,
+      })),
+    ],
     templates: data.myListTemplates,
   };
 });
@@ -74,6 +87,7 @@ export const TEMPLATE_FIELDS = `
   timezone
   status
   collaborators { id email name image }
+  invitations { userId email status }
 `;
 
 export const fetchTemplates = cache(async (): Promise<ListTemplate[]> => {

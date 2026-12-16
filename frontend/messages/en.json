@@ -99,19 +99,22 @@
   },
   "Sharing": {
     "title": "Share",
-    "searchLabel": "Search for someone to invite",
-    "searchPlaceholder": "Search by name or email",
-    "noResults": "No matches for “{query}”",
-    "searchError": "Couldn't search right now. Try again in a moment.",
-    "invited": "Invited {name}",
     "pendingInvitesTitle": "Pending invites",
     "acceptButton": "Accept",
     "declineButton": "Decline",
     "collaboratorsTitle": "Collaborators",
     "removeButton": "Remove",
     "leaveButton": "Leave",
-    "inviteError": "Couldn't send that invite. Try again in a moment.",
-    "resultCount": "{count, plural, =0 {No matches} one {# match} other {# matches}}"
+    "inviteError": "Couldn't send that invitation. Try again in a moment.",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "name@example.com",
+    "inviteButton": "Invite",
+    "inviteSent": "Invitation sent to {email}",
+    "inviteInvalid": "Enter the full email address of someone other than you.",
+    "inviteDeclined": "This person declined an earlier invitation here.",
+    "statusPending": "Pending",
+    "statusDeclined": "Declined",
+    "templateInvite": "Template"
   },
   "Comments": {
     "title": "Comments",
@@ -165,13 +168,7 @@
     "statusActive": "Active",
     "statusPaused": "Paused",
     "collaboratorsTitle": "Default collaborators",
-    "collaboratorSearchLabel": "Search for someone to add",
-    "collaboratorSearchPlaceholder": "Search by name or email",
-    "collaboratorSearchError": "Couldn't search right now. Try again in a moment.",
-    "noResults": "No matches for “{query}”",
-    "added": "Added {name}",
-    "removeCollaboratorButton": "Remove",
-    "addCollaboratorError": "Couldn't add that person. Try again in a moment."
+    "removeCollaboratorButton": "Remove"
   },
   "Categories": {
     "title": "Categories",
@@ -540,6 +537,7 @@
     "checklistEntries": "A template can have at most {count} tasks. Remove some and try again.",
     "listsPerUser": "You have {count} lists, the most allowed. Archived lists do not count. Delete one to create another.",
     "templatesPerUser": "You have {count} templates, the most allowed. Delete one to create another.",
-    "requestsPerMinute": "Too many changes in a short time. Wait a minute and try again."
+    "requestsPerMinute": "Too many changes in a short time. Wait a minute and try again.",
+    "invitationsPerDay": "You've reached the limit of {count} invitations per 24 hours. Try again later."
   }
 }

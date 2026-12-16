@@ -19,8 +19,6 @@ was deferred rather than cut.
 - [ ] Extract hub auth to its own `auth.blonskyi.dev` subdomain — a hub-repo initiative, revisit once
       there are enough subdomain projects that decoupling auth from the hub's UI release cycle is a
       real pain point (docs/decisions.md ADR-001)
-- [ ] Widen the hub's `project-members` endpoint into a fuller directory/roster if enough users make
-      autocomplete-by-scrolling worthwhile (ADR-009)
 
 ---
 

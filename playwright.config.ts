@@ -40,8 +40,6 @@ export default defineConfig({
       env: {
         DATABASE_URL,
         PORT: '4000',
-        HUB_URL: 'http://hub.test',
-        PROJECT_SLUG: 'todolist-ci',
         TOKEN_ENCRYPTION_KEY: 'y6pTgWQY7Sl4qAIAYKKubuJjYOXMxr0yfPWWBHNCsRQ=',
         GOOGLE_CLIENT_ID: 'e2e-dummy-google-client-id',
         GOOGLE_CLIENT_SECRET: 'e2e-dummy-google-client-secret',

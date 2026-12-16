@@ -3,9 +3,10 @@
 ## Overview
 
 Advanced TODO list app at `todo.blonskyi.dev`, a subdomain project of the personal hub
-(`blonskyi.dev`, repo `my-projects`). Users log in exclusively via the hub's Google SSO; todolist
-never runs its own login flow. Users create Lists of Tasks, can share a List with other hub-approved
-users, and can optionally push individual Tasks to their own Google Calendar.
+(`blonskyi.dev`, repo `my-projects`). Users sign in through `login.blonskyi.dev`, which admits
+anyone (ADR-019); todolist never runs its own login flow. Users create Lists of Tasks, can share a
+List or a ListTemplate by typing someone's exact email address, and can optionally push Lists to
+their own Google Calendar.
 
 This repo is a single flattened monorepo (`backend/` = NestJS GraphQL API, `frontend/` = Next.js
 app) — see [ADR-006](decisions.md) for why the two were merged from separately-scaffolded repos.
@@ -50,8 +51,7 @@ components/theme tokens can be copied directly — see [ADR-007](decisions.md)),
 URL-based, same as hub)
 
 Dependencies: `login.blonskyi.dev`'s OIDC endpoints (discovery, `/authorize`, `/token`, JWKS), the
-hub's `/api/auth/project-members` endpoint (share-target search only — a deferred dependency, see
-[ADR-016](decisions.md)), the internal backend API, PostgreSQL (via the backend only — frontend
+internal backend API, PostgreSQL (via the backend only — frontend
 never talks to Postgres directly)
 
 ---
@@ -84,11 +84,9 @@ External systems:
   Auth.js, RS256 tokens verified against login's JWKS. A valid todolist session already implies a
   `client_members` grant for `todolist`, which login records on first sign-in for anyone it does not
   block (ADR-019) — no separate access-gate call.
-- **Hub (`blonskyi.dev`)** — still called for exactly one thing: `/api/auth/project-members`
-  (share-target search, ADR-009), forwarding the caller's hub session cookie. This is a documented,
-  deferred dependency (ADR-016, `docs/TODO.md`) — it has no login-side equivalent yet, and now
-  depends on the user separately holding a live hub session, which conversion to login no longer
-  guarantees.
+- **Hub (`blonskyi.dev`)** — not called. The frontend's `HUB_URL` only builds a link back to it in
+  the header. Sharing used to search the hub's member list; ADR-019 replaced that with invitation
+  by exact email address.
 - **Google OAuth (Calendar scope)** — separate consent flow from sign-in, on todolist's own Google
   Cloud project and OAuth client (ADR-019). New connections stay closed until Google verifies the
   project (business-rules.md Rule 33); the owner's steps are in
@@ -117,7 +115,9 @@ User → todo.blonskyi.dev → frontend middleware (proxy.ts)
 → present → serve page
 → every server-side backend call resolves the caller from that same session cookie
   (shared/lib/server-identity.ts) and sends x-user-id/x-user-email on the outbound GraphQL request
-→ backend upserts the local shadow User row (identitySub, email, ...) from those headers (ADR-003)
+→ backend finds the local shadow User row by identitySub, or claims the stub an invitation left for
+  that (lower-cased) email, or creates one — never rebinding a row that already has an
+  identitySub (ADR-003, ADR-019)
   — login has already checked the user is not blocked and recorded the todolist client_members
   grant before issuing a token
   at all, so no separate access-gate call is needed (ADR-016)
@@ -129,11 +129,15 @@ them forgeable by anyone who could reach a route the proxy did not gate.
 
 ### Share flow
 ```
-Owner searches "share with…" → frontend calls backend GraphQL
-→ backend calls hub GET /api/auth/project-members?project=todo&q=<term>
-→ owner picks a result → backend creates ListShare(status: pending)
-→ invitee's next login/visit → sees pending ListShare → accepts/declines
-→ accepted → invitee is now a Collaborator (Rule 3, Rule 4 in business-rules.md)
+Owner types an exact email address → frontend calls inviteToList / inviteToTemplate
+→ backend lower-cases it, refuses the Owner's own address and a previously declined one, counts the
+  Owner's invitations in the last 24 hours (Rule 30), finds or creates a stub User for the address,
+  creates a pending ListShare / TemplateCollaborator
+→ the Owner sees the address and its status, nothing else, whether or not it is registered
+→ the invitee's next visit (or first sign-in, which claims the stub) → sees the invitation →
+  accepts/declines
+→ accepted ListShare → Collaborator on that List; accepted TemplateCollaborator → every later
+  Occurrence is shared with them as accepted (Rules 3, 4, 14 in business-rules.md)
 ```
 
 ### Calendar sync flow (one list, one user, manual trigger)

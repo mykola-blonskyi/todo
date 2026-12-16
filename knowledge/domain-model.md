@@ -15,15 +15,21 @@ Responsibilities:
 
 Fields:
 - `id` (uuid, local primary key)
-- `identitySub` (uuid — login's own `sub` claim, the join key back to login, not a real FK since it
-  lives in a separate database. Renamed from `hubUserId` in ADR-016; a pre-existing row's value is a
-  stale hub user id until the owner-remap step in ADR-016 runs, and a row created via the
-  still-hub-sourced share-candidate search (`findOrCreateCandidate`) also holds a hub user id, not a
-  real login `sub`, until that person actually logs in — a known, documented gap, see ADR-016)
-- `email`, `name`, `image` (denormalized from login, refreshed on login / project-members lookups)
-- `locale` (enum: en/ru/uk/es, default `en` — independent of the hub's own per-user locale)
-- `theme` (enum: light/dark/system, default `light` — light/dark mode only, independent of the
-  hub's own per-user theme)
+- `identitySub` (nullable — login's own `sub` claim, the join key back to login, not a real FK since
+  it lives in a separate database. `null` marks a stub: a row created because an Owner invited an
+  address nobody has signed in with yet. The first sign-in with that address claims the stub by
+  setting `identitySub`; a row whose `identitySub` is already set is never rebound by email. The
+  ADR-019 migration nulled every value, since rows created by the hub search held a hub id that could
+  not be told apart from a real `sub`; each person reattaches on their next request)
+- `email` (unique, stored trimmed and lower-cased, enforced by a CHECK constraint, and compared that
+  way everywhere), `name`, `image` (refreshed from the session on every request). When a signed-in
+  User's login email changes to an address a stub holds, one transaction moves the stub's ListShares
+  and TemplateCollaborators to the User and deletes the stub. Entries on a List or template the User
+  owns or already has an entry for are dropped. If that row is signed in, or holds anything beyond
+  invitations (a List, a comment: a migrated account nobody has reclaimed yet), nothing merges and
+  the User keeps the old email.
+- `locale` (enum: en/ru/uk/es, default `en`)
+- `theme` (enum: light/dark/system, default `light` — light/dark mode only)
 - `palette` (enum: classic/rose/indigo/ocean/forest/olive/honey/clay/coral/violet/graphite/paper,
   default `classic` — colour palette, see ADR-017)
 - `layout` (enum: workspace/board/notebook/pocket/terminal/ledger, default `workspace` — which
@@ -36,9 +42,11 @@ Relationships:
 - 1:N with **Comment** (as author)
 - 1:N with **CalendarSync** (as the calendar owner)
 - 1:0..1 with **GoogleCalendarConnection**
+- 1:N with **TemplateCollaborator** (as invitee/collaborator)
+- 1:N with **InvitationSend** (as sender)
 
-Row is upserted lazily: on first login (from the validated session claims) or, earlier, when named
-as a share target via the hub's `project-members` lookup (see ADR-004 in
+Row is created lazily: on first sign-in (from the validated session claims) or, earlier, as a stub
+when an Owner invites its address (business-rules.md Rule 4, ADR-019 in
 [docs/decisions.md](../docs/decisions.md)).
 
 ---
@@ -119,19 +127,23 @@ Relationships:
 ### TemplateCollaborator
 
 Responsibilities:
-- One User in a ListTemplate's default-Collaborator set. Existence here means "auto-share every
-  spawned List with this User, pre-accepted" — see Rule 14. Carries no status of its own; there is
-  no pending/declined state at the template level, only at the per-spawned-List **ListShare** level.
+- One User invited to a ListTemplate's default-Collaborator set, and their one-time answer to it
+  (Rule 14). Once `accepted`, every List spawned afterwards shares with them as an `accepted`
+  ListShare with nothing further to confirm. `pending` and `declined` rows get nothing.
 
 Fields:
-- `id`, `addedAt`
+- `id`, `addedAt` (when invited), `respondedAt` (nullable)
+- `invitedEmail`: as on ListShare
+- `status` (the ListShare enum: `pending` / `accepted` / `declined`). Rows that existed before
+  ADR-019 were migrated to `accepted`.
 - `templateId` (→ ListTemplate), `userId` (→ User)
 
 Relationships:
 - N:1 with **ListTemplate**
 - N:1 with **User**
 
-Constraints: unique on (`templateId`, `userId`) — a User is listed at most once per template.
+Constraints: unique on (`templateId`, `userId`) — a User is listed at most once per template. A
+`declined` row is kept and cannot be removed, for the same reason as a declined ListShare.
 
 ---
 
@@ -164,6 +176,10 @@ Responsibilities:
 
 Fields:
 - `id`, `status` (enum: `pending` / `accepted` / `declined`), `invitedAt`, `respondedAt` (nullable)
+- `invitedEmail`: the normalized address the Owner typed, set once and never refreshed. The Owner's
+  invitation list shows this, not the invitee's current `User.email`, because an address that
+  changed after the invite would prove the account exists (Rule 4). An Occurrence's ListShare copies
+  it from the TemplateCollaborator. Rows from before ADR-019 took the invitee's email at migration.
 - `listId` (→ List), `userId` (→ User, the invitee)
 
 Relationships:
@@ -171,6 +187,24 @@ Relationships:
 - N:1 with **User**
 
 Constraints: unique on (`listId`, `userId`) — a User has at most one ListShare per List at a time.
+A `declined` row is kept: it is what refuses a later re-invite (Rule 4), so the Owner cannot remove
+it.
+
+---
+
+### InvitationSend
+
+Responsibilities:
+- An append-only record that a User created one invitation, to a List or a ListTemplate. Counts
+  toward the 20-per-24-hours limit (Rule 30). Removing the invitation does not remove its
+  InvitationSend, and ListShares created by an Occurrence spawn have none.
+
+Fields:
+- `id`, `sentAt`
+- `senderId` (→ User, cascades on the User's deletion)
+
+Relationships:
+- N:1 with **User**
 
 ---
 

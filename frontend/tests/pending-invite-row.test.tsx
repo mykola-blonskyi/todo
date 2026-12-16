@@ -6,17 +6,28 @@ import { PendingInviteRow } from '@/features/list-sharing/PendingInviteRow';
 import {
   acceptInviteAction,
   declineInviteAction,
+  acceptTemplateInviteAction,
+  declineTemplateInviteAction,
 } from '@/features/list-sharing/actions';
+import type { PendingInvite } from '@/features/list-sharing';
 
 vi.mock('@/features/list-sharing/actions', () => ({
   acceptInviteAction: vi.fn(),
   declineInviteAction: vi.fn(),
+  acceptTemplateInviteAction: vi.fn(),
+  declineTemplateInviteAction: vi.fn(),
 }));
 
-const invite = {
+const invite: PendingInvite = {
   id: 'share-1',
-  invitedAt: '2026-08-10T00:00:00.000Z',
-  list: { id: 'list-1', title: 'Shared List' },
+  kind: 'list',
+  title: 'Shared List',
+};
+
+const templateInvite: PendingInvite = {
+  id: 'invite-1',
+  kind: 'template',
+  title: 'Weekly review',
 };
 
 describe('PendingInviteRow', () => {
@@ -44,5 +55,21 @@ describe('PendingInviteRow', () => {
     await user.click(screen.getByRole('button', { name: 'Decline' }));
 
     expect(declineInviteAction).toHaveBeenCalledWith('share-1');
+  });
+
+  it('marks a template invitation and answers it as one', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<PendingInviteRow invite={templateInvite} />);
+
+    expect(screen.getByText('Weekly review')).toBeInTheDocument();
+    expect(screen.getByText('Template')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await user.click(screen.getByRole('button', { name: 'Decline' }));
+
+    expect(acceptTemplateInviteAction).toHaveBeenCalledWith('invite-1');
+    expect(declineTemplateInviteAction).toHaveBeenCalledWith('invite-1');
+    expect(acceptInviteAction).not.toHaveBeenCalledWith('invite-1');
+    expect(declineInviteAction).not.toHaveBeenCalledWith('invite-1');
   });
 });
