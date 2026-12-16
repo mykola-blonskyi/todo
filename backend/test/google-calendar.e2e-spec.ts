@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { decryptToken } from '../src/google-calendar/token-encryption';
 import { testDb } from './setup/db';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
@@ -58,6 +59,7 @@ describe('Google Calendar connect (GraphQL)', () => {
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;
@@ -336,6 +338,7 @@ describe('Google Calendar disconnect (GraphQL)', () => {
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;
@@ -502,6 +505,7 @@ describe('Google Calendar revoked grant (GraphQL)', () => {
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;

@@ -7,9 +7,9 @@ vi.mock('@shared/lib/graphql-client', async (importOriginal) => ({
   graphqlFetch: vi.fn(),
 }));
 
-function rejectWith(code?: string) {
+function rejectWith(code?: string, limit?: string) {
   vi.mocked(graphqlFetch).mockRejectedValueOnce(
-    new GraphQLRequestError([{ message: 'nope', extensions: { code } }]),
+    new GraphQLRequestError([{ message: 'nope', extensions: { code, limit } }]),
   );
 }
 
@@ -22,12 +22,13 @@ describe('sendInvitation', () => {
   it.each([
     ['BAD_REQUEST', 'invalid'],
     ['CONFLICT', 'declined'],
-    ['TOO_MANY_REQUESTS', 'limit'],
+    ['LIMIT_REACHED', 'limit', 'invitationsPerDay'],
+    ['LIMIT_REACHED', 'error', 'requestsPerMinute'],
     ['INTERNAL_SERVER_ERROR', 'error'],
     [undefined, 'error'],
-  ])('turns %s into %s instead of throwing', async (code, outcome) => {
+  ])('turns %s into %s instead of throwing', async (code, outcome, limit?) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    rejectWith(code);
+    rejectWith(code, limit);
     expect(await sendInvitation('mutation', {})).toBe(outcome);
   });
 

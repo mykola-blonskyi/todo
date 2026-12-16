@@ -1,10 +1,13 @@
-import { graphqlFetch, GraphQLRequestError } from '@shared/lib/graphql-client';
+import {
+  graphqlFetch,
+  GraphQLRequestError,
+  limitReached,
+} from '@shared/lib/graphql-client';
 import type { InviteOutcome } from './types';
 
 const OUTCOME_BY_CODE: Record<string, InviteOutcome> = {
   BAD_REQUEST: 'invalid',
   CONFLICT: 'declined',
-  TOO_MANY_REQUESTS: 'limit',
 };
 
 // Shared by the List and template invite actions. Returns what the form
@@ -19,7 +22,12 @@ export async function sendInvitation(
     return 'sent';
   } catch (error) {
     const code = error instanceof GraphQLRequestError ? error.code : undefined;
-    const outcome = code ? OUTCOME_BY_CODE[code] : undefined;
+    const outcome =
+      limitReached(error) === 'invitationsPerDay'
+        ? 'limit'
+        : code
+          ? OUTCOME_BY_CODE[code]
+          : undefined;
     if (!outcome) {
       console.error('Could not send an invitation:', error);
     }

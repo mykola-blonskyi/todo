@@ -1,12 +1,18 @@
 import { join } from 'path';
 import { Prisma } from '@prisma/client';
-import { HttpException, Module } from '@nestjs/common';
+import {
+  HttpException,
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+} from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerException, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -29,7 +35,11 @@ import { ListCategoryAssignmentsModule } from './list-category-assignments/list-
 import { ListCategoryAssignmentsService } from './list-category-assignments/list-category-assignments.service';
 import { GraphQLError, GraphQLFormattedError } from 'graphql';
 import { createLoaders } from './graphql/loaders';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { LIMITS, LimitReachedException } from './limits';
+import { maxFieldsRule } from './graphql/max-fields.rule';
+import { GqlThrottlerGuard } from './graphql/gql-throttler.guard';
+import { requireBackendSecret } from './identity/backend-secret.middleware';
 
 // @nestjs/apollo maps 400, 401, 403 and 422 to Apollo codes itself and leaves
 // everything else as INTERNAL_SERVER_ERROR, so a "List not found" reached the
@@ -38,7 +48,6 @@ import type { Request } from 'express';
 const STATUS_CODES: Record<number, string> = {
   404: 'NOT_FOUND',
   409: 'CONFLICT',
-  429: 'TOO_MANY_REQUESTS',
 };
 
 const PRISMA_CODES: Record<string, { code: string; message: string }> = {
@@ -60,6 +69,9 @@ const CLIENT_FAULT_CODES = new Set([
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: LIMITS.requestsPerMinute }],
+    }),
     PrismaModule,
     GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
@@ -88,8 +100,10 @@ const CLIENT_FAULT_CODES = new Set([
         categoryAssignmentsService: ListCategoryAssignmentsService,
       ): ApolloDriverConfig => ({
         autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
-        context: ({ req }: { req: Request }) => ({
+        validationRules: [maxFieldsRule],
+        context: ({ req, res }: { req: Request; res: Response }) => ({
           req,
+          res,
           loaders: createLoaders(req, {
             usersService,
             tasksService,
@@ -105,6 +119,28 @@ const CLIENT_FAULT_CODES = new Set([
         ): GraphQLFormattedError {
           const originalError =
             error instanceof GraphQLError ? error.originalError : undefined;
+
+          if (originalError instanceof LimitReachedException) {
+            return {
+              ...formattedError,
+              extensions: {
+                ...formattedError.extensions,
+                code: 'LIMIT_REACHED',
+                limit: originalError.limit,
+              },
+            };
+          }
+
+          if (originalError instanceof ThrottlerException) {
+            return {
+              ...formattedError,
+              extensions: {
+                ...formattedError.extensions,
+                code: 'LIMIT_REACHED',
+                limit: 'requestsPerMinute',
+              },
+            };
+          }
 
           if (originalError instanceof HttpException) {
             const mapped = STATUS_CODES[originalError.getStatus()];
@@ -154,6 +190,14 @@ const CLIENT_FAULT_CODES = new Set([
       provide: APP_GUARD,
       useClass: IdentityGuard,
     },
+    {
+      provide: APP_GUARD,
+      useClass: GqlThrottlerGuard,
+    },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(requireBackendSecret).forRoutes('graphql');
+  }
+}

@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { useRouter } from '@shared/lib/i18n/navigation';
 import { createListAction } from '@features/todos-list';
 import { createTaskAction } from '@features/todo-list/actions';
+import { LIMITS } from '@shared/lib/limits';
 import {
   updateLayoutAction,
   updatePaletteAction,
@@ -31,6 +32,7 @@ interface CommandLineProps {
 // use - this is a second way in, not a second implementation.
 export function CommandLine({ lists, templates }: CommandLineProps) {
   const t = useTranslations('Terminal');
+  const tLimits = useTranslations('Limits');
   const router = useRouter();
   const params = useParams<{ id?: string }>();
   const { setTheme } = useTheme();
@@ -80,8 +82,12 @@ export function CommandLine({ lists, templates }: CommandLineProps) {
         const form = new FormData();
         form.set('title', arg);
         startTransition(async () => {
-          await createListAction(form);
-          setOutput(t('created', { title: arg }));
+          const limit = await createListAction(form);
+          setOutput(
+            limit
+              ? tLimits(limit, { count: LIMITS[limit] })
+              : t('created', { title: arg }),
+          );
         });
         return;
       }
@@ -92,8 +98,12 @@ export function CommandLine({ lists, templates }: CommandLineProps) {
         const form = new FormData();
         form.set('title', arg);
         startTransition(async () => {
-          await createTaskAction(listId, form);
-          setOutput(t('added', { title: arg }));
+          const limit = await createTaskAction(listId, form);
+          setOutput(
+            limit
+              ? tLimits(limit, { count: LIMITS[limit] })
+              : t('added', { title: arg }),
+          );
         });
         return;
       }

@@ -6,6 +6,12 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { ListShareStatus, Prisma } from '@prisma/client';
 import { TaskMoveDirection } from './task-move-direction';
+import {
+  LIMITS,
+  LimitReachedException,
+  lockRow,
+  requireMaxLength,
+} from '../limits';
 
 @Injectable()
 export class TasksService {
@@ -54,18 +60,29 @@ export class TasksService {
     await this.requireOwnedList(ownerId, listId);
     const trimmedTitle = this.requireTitle(title);
 
-    const last = await this.prisma.task.findFirst({
-      where: { listId },
-      orderBy: { position: 'desc' },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'lists', listId);
+      const count = await tx.task.count({ where: { listId } });
+      if (count >= LIMITS.tasksPerList) {
+        throw new LimitReachedException(
+          'tasksPerList',
+          `A list can hold at most ${LIMITS.tasksPerList} tasks`,
+        );
+      }
 
-    return this.prisma.task.create({
-      data: {
-        listId,
-        title: trimmedTitle,
-        dueDate: dueDate ?? null,
-        position: (last?.position ?? -1) + 1,
-      },
+      const last = await tx.task.findFirst({
+        where: { listId },
+        orderBy: { position: 'desc' },
+      });
+
+      return tx.task.create({
+        data: {
+          listId,
+          title: trimmedTitle,
+          dueDate: dueDate ?? null,
+          position: (last?.position ?? -1) + 1,
+        },
+      });
     });
   }
 
@@ -82,13 +99,13 @@ export class TasksService {
     id: string,
     updates: { title?: string; dueDate?: Date | null },
   ) {
-    await this.requireOwnedTask(ownerId, id);
+    const task = await this.requireOwnedTask(ownerId, id);
 
     return this.prisma.task.update({
       where: { id },
       data: {
         ...(updates.title !== undefined && {
-          title: this.requireTitle(updates.title),
+          title: this.requireTitle(updates.title, task.title),
         }),
         ...(updates.dueDate !== undefined && { dueDate: updates.dueDate }),
       },
@@ -137,12 +154,15 @@ export class TasksService {
     });
   }
 
-  private requireTitle(title: string | null | undefined): string {
+  private requireTitle(
+    title: string | null | undefined,
+    current?: string,
+  ): string {
     const trimmed = title?.trim();
     if (!trimmed) {
       throw new BadRequestException('Task title must not be empty');
     }
-    return trimmed;
+    return requireMaxLength(trimmed, 'titleLength', 'Task title', current);
   }
 
   private async requireOwnedList(ownerId: string, listId: string) {

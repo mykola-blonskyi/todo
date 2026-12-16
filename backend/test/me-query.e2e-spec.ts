@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { testDb } from './setup/db';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface MeQueryResponse {
   data: {
@@ -39,6 +40,7 @@ describe('me query (GraphQL)', () => {
   async function meQuery(headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({
         query: 'query { me { id email name locale theme palette layout } }',

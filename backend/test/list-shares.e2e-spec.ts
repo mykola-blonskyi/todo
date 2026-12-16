@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module';
 import request from 'supertest';
 import { ListShareStatus } from '@prisma/client';
 import { testDb } from './setup/db';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
@@ -34,6 +35,7 @@ describe('List Sharing (GraphQL)', () => {
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
 
@@ -347,11 +349,11 @@ describe('List Sharing (GraphQL)', () => {
 
       expect(
         (await inviteTo(owner, 'List', listId, 'one-more@example.com')).code,
-      ).toBe('TOO_MANY_REQUESTS');
+      ).toBe('LIMIT_REACHED');
       expect(
         (await inviteTo(owner, 'Template', templateId, 'one-more@example.com'))
           .code,
-      ).toBe('TOO_MANY_REQUESTS');
+      ).toBe('LIMIT_REACHED');
 
       // A re-invite is not a new invitation, and a removal refunds nothing.
       const again = await inviteTo(
@@ -367,7 +369,7 @@ describe('List Sharing (GraphQL)', () => {
       );
       expect(
         (await inviteTo(owner, 'List', listId, 'person-0@example.com')).code,
-      ).toBe('TOO_MANY_REQUESTS');
+      ).toBe('LIMIT_REACHED');
       expect(
         await testDb.user.count({ where: { email: 'one-more@example.com' } }),
       ).toBe(0);

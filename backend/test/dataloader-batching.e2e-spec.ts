@@ -4,6 +4,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
@@ -49,6 +50,7 @@ describe('DataLoader batching (myLists fan-out)', () => {
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;
@@ -179,6 +181,7 @@ describe('DataLoader batching (myLists fan-out)', () => {
   it('still rejects a request with no identity headers', async () => {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .send({ query: `query { myLists { id } }` });
 
     const body = res.body as GraphQLResponse<unknown>;

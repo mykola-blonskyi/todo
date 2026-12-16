@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ListShareStatus } from '@prisma/client';
+import { requireMaxLength } from '../limits';
 
 @Injectable()
 export class CommentsService {
@@ -82,7 +83,7 @@ export class CommentsService {
     if (!trimmed) {
       throw new BadRequestException('Comment body must not be empty');
     }
-    return trimmed;
+    return requireMaxLength(trimmed, 'commentLength', 'Comment');
   }
 
   // Same owner-or-accepted-collaborator check as ListsService/TasksService's

@@ -4,13 +4,15 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { testDb } from './setup/db';
+import { OccurrencesService } from '../src/occurrences/occurrences.service';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
   errors?: { extensions: { code: string } }[];
 }
 
-describe('Occurrence spawning (GraphQL)', () => {
+describe('Occurrence spawning', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
@@ -36,6 +38,7 @@ describe('Occurrence spawning (GraphQL)', () => {
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;
@@ -92,21 +95,21 @@ describe('Occurrence spawning (GraphQL)', () => {
     return body.data!.createCategory.id;
   }
 
-  async function spawn(
-    headers: Record<string, string>,
-    templateId: string,
-    now: string,
-  ) {
-    return graphql<{
-      spawnDueOccurrence: {
-        id: string;
-        templateId: string | null;
-        tasks: { title: string; done: boolean; dueDate: string | null }[];
-      } | null;
-    }>(
-      `mutation { spawnDueOccurrence(templateId: "${templateId}", now: "${now}") { id templateId tasks { title done dueDate } } }`,
-      headers,
-    );
+  // Drives the cron's own entry point with an explicit `now`; each test owns
+  // a single template, so its Occurrence is the one spawned for that id.
+  async function spawn(templateId: string, now: string) {
+    const spawned = await app
+      .get(OccurrencesService)
+      .spawnAllDueOccurrences(new Date(now));
+    const list = spawned.find((l) => l.templateId === templateId);
+    if (!list) {
+      return null;
+    }
+    const tasks = await testDb.task.findMany({
+      where: { listId: list.id },
+      orderBy: { position: 'asc' },
+    });
+    return { ...list, tasks };
   }
 
   describe('daily', () => {
@@ -114,15 +117,14 @@ describe('Occurrence spawning (GraphQL)', () => {
       const owner = asUser('hub-1', 'owner@example.com');
       const id = await createListTemplate(owner, { recurrenceType: 'daily' });
 
-      const first = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      expect(first.errors).toBeUndefined();
-      expect(first.data?.spawnDueOccurrence).not.toBeNull();
+      const first = await spawn(id, '2026-03-10T09:00:00.000Z');
+      expect(first).not.toBeNull();
 
-      const secondSameDay = await spawn(owner, id, '2026-03-10T20:00:00.000Z');
-      expect(secondSameDay.data?.spawnDueOccurrence).toBeNull();
+      const secondSameDay = await spawn(id, '2026-03-10T20:00:00.000Z');
+      expect(secondSameDay).toBeNull();
 
-      const nextDay = await spawn(owner, id, '2026-03-11T09:00:00.000Z');
-      expect(nextDay.data?.spawnDueOccurrence).not.toBeNull();
+      const nextDay = await spawn(id, '2026-03-11T09:00:00.000Z');
+      expect(nextDay).not.toBeNull();
     });
   });
 
@@ -135,11 +137,11 @@ describe('Occurrence spawning (GraphQL)', () => {
         weekDays: [2],
       });
 
-      const wrongDay = await spawn(owner, id, '2026-03-09T09:00:00.000Z');
-      expect(wrongDay.data?.spawnDueOccurrence).toBeNull();
+      const wrongDay = await spawn(id, '2026-03-09T09:00:00.000Z');
+      expect(wrongDay).toBeNull();
 
-      const rightDay = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      expect(rightDay.data?.spawnDueOccurrence).not.toBeNull();
+      const rightDay = await spawn(id, '2026-03-10T09:00:00.000Z');
+      expect(rightDay).not.toBeNull();
     });
   });
 
@@ -151,11 +153,11 @@ describe('Occurrence spawning (GraphQL)', () => {
         dayOfMonth: 15,
       });
 
-      const wrongDay = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      expect(wrongDay.data?.spawnDueOccurrence).toBeNull();
+      const wrongDay = await spawn(id, '2026-03-10T09:00:00.000Z');
+      expect(wrongDay).toBeNull();
 
-      const rightDay = await spawn(owner, id, '2026-03-15T09:00:00.000Z');
-      expect(rightDay.data?.spawnDueOccurrence).not.toBeNull();
+      const rightDay = await spawn(id, '2026-03-15T09:00:00.000Z');
+      expect(rightDay).not.toBeNull();
     });
 
     it('clamps a dayOfMonth beyond the month length to the last day, without skipping or rolling over', async () => {
@@ -167,14 +169,14 @@ describe('Occurrence spawning (GraphQL)', () => {
 
       // April has 30 days - the 30th should fire, the 1st of May should not
       // (it must not roll over into the next month).
-      const notYet = await spawn(owner, id, '2026-04-29T09:00:00.000Z');
-      expect(notYet.data?.spawnDueOccurrence).toBeNull();
+      const notYet = await spawn(id, '2026-04-29T09:00:00.000Z');
+      expect(notYet).toBeNull();
 
-      const clampedDay = await spawn(owner, id, '2026-04-30T09:00:00.000Z');
-      expect(clampedDay.data?.spawnDueOccurrence).not.toBeNull();
+      const clampedDay = await spawn(id, '2026-04-30T09:00:00.000Z');
+      expect(clampedDay).not.toBeNull();
 
-      const nextMonthFirst = await spawn(owner, id, '2026-05-01T09:00:00.000Z');
-      expect(nextMonthFirst.data?.spawnDueOccurrence).toBeNull();
+      const nextMonthFirst = await spawn(id, '2026-05-01T09:00:00.000Z');
+      expect(nextMonthFirst).toBeNull();
     });
   });
 
@@ -190,17 +192,17 @@ describe('Occurrence spawning (GraphQL)', () => {
         streakStartDate: '2026-03-10',
       });
 
-      const firstEver = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      expect(firstEver.data?.spawnDueOccurrence).not.toBeNull();
+      const firstEver = await spawn(id, '2026-03-10T09:00:00.000Z');
+      expect(firstEver).not.toBeNull();
 
-      const tooSoon = await spawn(owner, id, '2026-03-12T09:00:00.000Z');
-      expect(tooSoon.data?.spawnDueOccurrence).toBeNull();
+      const tooSoon = await spawn(id, '2026-03-12T09:00:00.000Z');
+      expect(tooSoon).toBeNull();
 
-      const stillTooSoon = await spawn(owner, id, '2026-03-13T09:00:00.000Z');
-      expect(stillTooSoon.data?.spawnDueOccurrence).toBeNull();
+      const stillTooSoon = await spawn(id, '2026-03-13T09:00:00.000Z');
+      expect(stillTooSoon).toBeNull();
 
-      const nextCycle = await spawn(owner, id, '2026-03-14T09:00:00.000Z');
-      expect(nextCycle.data?.spawnDueOccurrence).not.toBeNull();
+      const nextCycle = await spawn(id, '2026-03-14T09:00:00.000Z');
+      expect(nextCycle).not.toBeNull();
     });
 
     it('fires nothing before the streakStartDate', async () => {
@@ -211,8 +213,8 @@ describe('Occurrence spawning (GraphQL)', () => {
         streakStartDate: '2026-03-10',
       });
 
-      const beforeAnchor = await spawn(owner, id, '2026-03-09T09:00:00.000Z');
-      expect(beforeAnchor.data?.spawnDueOccurrence).toBeNull();
+      const beforeAnchor = await spawn(id, '2026-03-09T09:00:00.000Z');
+      expect(beforeAnchor).toBeNull();
     });
 
     it('with a multi-day streakDays, fires on each ON day and stays silent on each rest day across a full cycle', async () => {
@@ -226,23 +228,23 @@ describe('Occurrence spawning (GraphQL)', () => {
         streakStartDate: '2026-03-10',
       });
 
-      const day0 = await spawn(owner, id, '2026-03-10T09:00:00.000Z'); // Tue - ON
-      expect(day0.data?.spawnDueOccurrence).not.toBeNull();
+      const day0 = await spawn(id, '2026-03-10T09:00:00.000Z'); // Tue - ON
+      expect(day0).not.toBeNull();
 
-      const day1 = await spawn(owner, id, '2026-03-11T09:00:00.000Z'); // Wed - ON
-      expect(day1.data?.spawnDueOccurrence).not.toBeNull();
+      const day1 = await spawn(id, '2026-03-11T09:00:00.000Z'); // Wed - ON
+      expect(day1).not.toBeNull();
 
-      const day2 = await spawn(owner, id, '2026-03-12T09:00:00.000Z'); // Thu - OFF
-      expect(day2.data?.spawnDueOccurrence).toBeNull();
+      const day2 = await spawn(id, '2026-03-12T09:00:00.000Z'); // Thu - OFF
+      expect(day2).toBeNull();
 
-      const day3 = await spawn(owner, id, '2026-03-13T09:00:00.000Z'); // Fri - OFF
-      expect(day3.data?.spawnDueOccurrence).toBeNull();
+      const day3 = await spawn(id, '2026-03-13T09:00:00.000Z'); // Fri - OFF
+      expect(day3).toBeNull();
 
-      const day4 = await spawn(owner, id, '2026-03-14T09:00:00.000Z'); // Sat - ON (next cycle)
-      expect(day4.data?.spawnDueOccurrence).not.toBeNull();
+      const day4 = await spawn(id, '2026-03-14T09:00:00.000Z'); // Sat - ON (next cycle)
+      expect(day4).not.toBeNull();
 
-      const day5 = await spawn(owner, id, '2026-03-15T09:00:00.000Z'); // Sun - ON
-      expect(day5.data?.spawnDueOccurrence).not.toBeNull();
+      const day5 = await spawn(id, '2026-03-15T09:00:00.000Z'); // Sun - ON
+      expect(day5).not.toBeNull();
     });
 
     it('never spawns twice on the same calendar day, even mid-streak', async () => {
@@ -254,11 +256,11 @@ describe('Occurrence spawning (GraphQL)', () => {
         streakStartDate: '2026-03-10',
       });
 
-      const morning = await spawn(owner, id, '2026-03-11T09:00:00.000Z');
-      expect(morning.data?.spawnDueOccurrence).not.toBeNull();
+      const morning = await spawn(id, '2026-03-11T09:00:00.000Z');
+      expect(morning).not.toBeNull();
 
-      const evening = await spawn(owner, id, '2026-03-11T20:00:00.000Z');
-      expect(evening.data?.spawnDueOccurrence).toBeNull();
+      const evening = await spawn(id, '2026-03-11T20:00:00.000Z');
+      expect(evening).toBeNull();
     });
 
     it('does not self-heal a skipped calendar day - a missed ON day is never caught up later', async () => {
@@ -273,13 +275,13 @@ describe('Occurrence spawning (GraphQL)', () => {
         streakStartDate: '2026-03-10',
       });
 
-      const day0 = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      expect(day0.data?.spawnDueOccurrence).not.toBeNull();
+      const day0 = await spawn(id, '2026-03-10T09:00:00.000Z');
+      expect(day0).not.toBeNull();
 
       // Day 3 (2026-03-13) is skipped entirely - never called.
 
-      const day4 = await spawn(owner, id, '2026-03-14T09:00:00.000Z');
-      expect(day4.data?.spawnDueOccurrence).toBeNull();
+      const day4 = await spawn(id, '2026-03-14T09:00:00.000Z');
+      expect(day4).toBeNull();
     });
   });
 
@@ -294,8 +296,8 @@ describe('Occurrence spawning (GraphQL)', () => {
         timezone: 'Pacific/Kiritimati',
       });
 
-      const body = await spawn(owner, id, '2026-01-05T23:30:00.000Z');
-      expect(body.data?.spawnDueOccurrence).not.toBeNull();
+      const body = await spawn(id, '2026-01-05T23:30:00.000Z');
+      expect(body).not.toBeNull();
     });
   });
 
@@ -307,8 +309,8 @@ describe('Occurrence spawning (GraphQL)', () => {
         taskTitles: ['Vacuum', 'Dishes', 'Laundry'],
       });
 
-      const body = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      const spawned = body.data!.spawnDueOccurrence!;
+      const body = await spawn(id, '2026-03-10T09:00:00.000Z');
+      const spawned = body!;
 
       expect(spawned.tasks).toHaveLength(3);
       expect(spawned.tasks.map((t) => t.title)).toEqual([
@@ -325,12 +327,12 @@ describe('Occurrence spawning (GraphQL)', () => {
       const owner = asUser('hub-1', 'owner@example.com');
       const id = await createListTemplate(owner, { recurrenceType: 'daily' });
 
-      const first = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      const firstListId = first.data!.spawnDueOccurrence!.id;
+      const first = await spawn(id, '2026-03-10T09:00:00.000Z');
+      const firstListId = first!.id;
 
       // Leave the first Occurrence's Tasks undone, then spawn the next one.
-      const second = await spawn(owner, id, '2026-03-11T09:00:00.000Z');
-      const secondSpawned = second.data!.spawnDueOccurrence!;
+      const second = await spawn(id, '2026-03-11T09:00:00.000Z');
+      const secondSpawned = second!;
 
       expect(secondSpawned.id).not.toBe(firstListId);
       expect(secondSpawned.tasks.map((t) => t.title)).toEqual([
@@ -387,8 +389,7 @@ describe('Occurrence spawning (GraphQL)', () => {
 
       await inviteToTemplate(owner, id, collaborator, 'acceptTemplateInvite');
 
-      const body = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      const spawned = body.data!.spawnDueOccurrence!;
+      const spawned = (await spawn(id, '2026-03-10T09:00:00.000Z'))!;
 
       const listShare = await testDb.listShare.findFirst({
         where: { listId: spawned.id },
@@ -413,8 +414,7 @@ describe('Occurrence spawning (GraphQL)', () => {
 
         await inviteToTemplate(owner, id, collaborator, answer);
 
-        const body = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-        const spawned = body.data!.spawnDueOccurrence!;
+        const spawned = (await spawn(id, '2026-03-10T09:00:00.000Z'))!;
 
         expect(
           await testDb.listShare.count({ where: { listId: spawned.id } }),
@@ -430,8 +430,8 @@ describe('Occurrence spawning (GraphQL)', () => {
         defaultCategoryId: categoryId,
       });
 
-      const body = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      const spawned = body.data!.spawnDueOccurrence!;
+      const body = await spawn(id, '2026-03-10T09:00:00.000Z');
+      const spawned = body!;
 
       const ownerUser = await testDb.user.findUniqueOrThrow({
         where: { identitySub: 'hub-1' },
@@ -448,8 +448,8 @@ describe('Occurrence spawning (GraphQL)', () => {
       const owner = asUser('hub-1', 'owner@example.com');
       const id = await createListTemplate(owner, { recurrenceType: 'daily' });
 
-      const body = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      const spawned = body.data!.spawnDueOccurrence!;
+      const body = await spawn(id, '2026-03-10T09:00:00.000Z');
+      const spawned = body!;
 
       const assignments = await testDb.listCategoryAssignment.findMany({
         where: { listId: spawned.id },
@@ -472,8 +472,8 @@ describe('Occurrence spawning (GraphQL)', () => {
         'acceptTemplateInvite',
       );
 
-      const body = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      const spawned = body.data!.spawnDueOccurrence!;
+      const body = await spawn(id, '2026-03-10T09:00:00.000Z');
+      const spawned = body!;
 
       const collaboratorUser = await testDb.user.findUniqueOrThrow({
         where: { identitySub: 'hub-2' },
@@ -501,18 +501,8 @@ describe('Occurrence spawning (GraphQL)', () => {
         owner,
       );
 
-      const body = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
-      expect(body.data?.spawnDueOccurrence).toBeNull();
+      const body = await spawn(id, '2026-03-10T09:00:00.000Z');
+      expect(body).toBeNull();
     });
-  });
-
-  it('denies spawning for a non-owner', async () => {
-    const owner = asUser('hub-1', 'owner@example.com');
-    const stranger = asUser('hub-2', 'stranger@example.com');
-    const id = await createListTemplate(owner, { recurrenceType: 'daily' });
-
-    const body = await spawn(stranger, id, '2026-03-10T09:00:00.000Z');
-    expect(body.data?.spawnDueOccurrence).toBeNull();
-    expect(body.errors).toBeDefined();
   });
 });

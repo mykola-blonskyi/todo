@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import {
   AUTH_SECRET,
+  BACKEND_SECRET,
   BACKEND_URL,
   DATABASE_URL,
   FRONTEND_URL,
@@ -42,6 +43,7 @@ export default defineConfig({
         TOKEN_ENCRYPTION_KEY: 'y6pTgWQY7Sl4qAIAYKKubuJjYOXMxr0yfPWWBHNCsRQ=',
         GOOGLE_CLIENT_ID: 'e2e-dummy-google-client-id',
         GOOGLE_CLIENT_SECRET: 'e2e-dummy-google-client-secret',
+        BACKEND_SECRET,
       },
     },
     {
@@ -57,6 +59,7 @@ export default defineConfig({
         AUTH_SECRET,
         AUTH_TRUST_HOST: 'true',
         BACKEND_URL: `${BACKEND_URL}/graphql`,
+        BACKEND_SECRET,
         OIDC_ISSUER: 'https://oidc.test',
         OIDC_CLIENT_SECRET: 'e2e-dummy-oidc-client-secret',
         HUB_URL: 'http://hub.test',

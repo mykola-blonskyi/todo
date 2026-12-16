@@ -186,6 +186,26 @@ Authentication:
   every page request — a host-only cookie, never shared with the hub or with login
 - Backend trusts requests only from the frontend, over the private Docker network — it does not
   independently re-verify the JWT (see [ADR-003](decisions.md)), unchanged by ADR-016
+- Reaching the backend's port is not enough to act as anyone (ADR-019): every GraphQL request must
+  carry `x-backend-secret` equal to `BACKEND_SECRET`, which only the frontend's `graphqlFetch`
+  sends. A Nest middleware on the `graphql` route compares it in constant time before Apollo parses
+  anything and refuses with 401 when it is missing, wrong, or unset on the backend. `/health` stays
+  open for the container health check.
+
+Limits (business-rules.md Rule 30, numbers in `backend/src/limits.ts` and
+`frontend/src/shared/lib/limits.ts`):
+- A refusal is a GraphQL error with `extensions: { code: 'LIMIT_REACHED', limit }`, which the
+  frontend shows as a translated message where the thing was being created or edited
+- Count caps lock the parent row (`users` for Lists and ListTemplates, `lists` for Tasks) with
+  `SELECT ... FOR UPDATE` before counting, so parallel creates at the boundary stop at exactly the
+  cap. The Occurrence cron skips a template whose owner is at the List cap and spawns the rest
+- Throttling is `@nestjs/throttler`, 300 per minute per User, keyed on the identity the frontend
+  forwards, never the IP (every request comes from the frontend container). It counts top-level
+  GraphQL fields, not HTTP requests, so aliasing a mutation many times in one request costs as many
+  units as sending it many times
+- One request is bounded otherwise too: batched (array) bodies are refused, an operation may select
+  at most 1000 fields with fragments expanded (nested aliases are the only amplifier, the schema has
+  no cycles), the JSON body limit is Nest's default 100kb, and a bulk delete takes at most 500 ids
 
 Authorization:
 - List-level: Owner vs Collaborator, enforced in backend resolvers per

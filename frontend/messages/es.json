@@ -110,7 +110,6 @@
     "inviteSent": "Invitación enviada a {email}",
     "inviteInvalid": "Escribe la dirección de correo completa de otra persona.",
     "inviteDeclined": "Esta persona ya rechazó una invitación anterior aquí.",
-    "inviteLimit": "Has alcanzado el límite de 20 invitaciones cada 24 horas. Inténtalo más tarde.",
     "statusPending": "Pendiente",
     "statusDeclined": "Rechazada",
     "templateInvite": "Plantilla"
@@ -528,5 +527,37 @@
         }
       ]
     }
+  },
+  "Privacy": {
+    "title": "Política de privacidad",
+    "lastUpdated": "Última actualización: 10 de septiembre de 2026",
+    "intro": "todolist (todo.blonskyi.dev) es una aplicación personal de listas de tareas. Esta página explica, en concreto, qué ocurre con tus datos al conectar tu Google Calendar.",
+    "accessTitle": "Qué datos usamos",
+    "accessBody": "Al conectar Google Calendar, todolist solicita permiso únicamente para crear, actualizar y eliminar los eventos de calendario concretos que crea en tu nombre (el permiso \"calendar.events\"). Nunca lee ni utiliza ningún otro evento ya existente en tu calendario, y nunca accede a ningún otro dato de Google: ni la configuración del calendario, ni otros calendarios, ni tu disponibilidad, ni tu correo, ni tus archivos.",
+    "purposeTitle": "Para qué lo usamos",
+    "purposeBody": "Conectar Google Calendar te permite enviar una copia de una lista de tareas —su título y una lista de verificación de sus tareas— a tu Google Calendar principal como un único evento de todo el día, para que su fecha límite aparezca junto a tus demás eventos. La sincronización solo ocurre cuando pulsas «Sincronizar con Google Calendar» para una lista concreta. todolist nunca lee datos de vuelta desde Google Calendar, ni sincroniza nada automáticamente.",
+    "storageTitle": "Cómo lo almacenamos",
+    "storageBody": "Tus tokens de acceso y de actualización de Google se cifran (AES-256-GCM) antes de guardarse en la propia base de datos de todolist. Nunca se transmiten ni se comparten con terceros, y nunca se usan con fines publicitarios ni de perfilado.",
+    "retentionTitle": "Cuánto tiempo lo conservamos",
+    "retentionBody": "Los tokens se conservan hasta que desconectas Google Calendar en Ajustes o eliminas tu cuenta de todolist. Al desconectarlo, todolist revoca su acceso en Google y elimina los tokens almacenados; los eventos creados por sincronizaciones anteriores permanecen en tu Google Calendar. Un evento permanece allí hasta que lo eliminas tú mismo, o hasta que la lista correspondiente se elimina en todolist, lo que elimina automáticamente el evento correspondiente.",
+    "revokeTitle": "Cómo desconectar",
+    "revokeBody": "Puedes desconectar Google Calendar en cualquier momento desde Ajustes en todolist. También puedes revocar el acceso directamente desde tu cuenta de Google, en:",
+    "sharingTitle": "Compartir con terceros",
+    "sharingBody": "todolist no vende, alquila ni comparte tus datos de usuario de Google con terceros. Se usan únicamente para ofrecer la función de sincronización con el calendario descrita arriba.",
+    "changesTitle": "Cambios en esta política",
+    "changesBody": "Esta política puede actualizarse a medida que cambie la aplicación. Cualquier cambio que afecte al tratamiento de tus datos de usuario de Google se reflejará aquí, actualizando la fecha indicada arriba.",
+    "contactTitle": "Contacto",
+    "contactBody": "Las preguntas sobre esta política, o sobre tus datos, pueden enviarse a:",
+    "backToSettings": "Volver a Ajustes"
+  },
+  "Limits": {
+    "titleLength": "Supera los {count} caracteres permitidos. Acórtalo e inténtalo de nuevo.",
+    "commentLength": "Un comentario puede tener como máximo {count} caracteres. Acórtalo e inténtalo de nuevo.",
+    "tasksPerList": "Esta lista tiene {count} tareas, el máximo permitido. Elimina una para añadir otra.",
+    "checklistEntries": "Una plantilla puede tener como máximo {count} tareas. Quita algunas e inténtalo de nuevo.",
+    "listsPerUser": "Tienes {count} listas, el máximo permitido, contando las archivadas. Elimina una para crear otra.",
+    "templatesPerUser": "Tienes {count} plantillas, el máximo permitido. Elimina una para crear otra.",
+    "requestsPerMinute": "Demasiados cambios en poco tiempo. Espera un minuto e inténtalo de nuevo.",
+    "invitationsPerDay": "Has alcanzado el límite de {count} invitaciones cada 24 horas. Inténtalo más tarde."
   }
 }

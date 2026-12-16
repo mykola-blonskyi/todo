@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { backendSecretHeader } from './setup/backend-secret';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -27,6 +28,7 @@ describe('AppController (e2e)', () => {
   it('tells a caller their query was rejected, rather than reporting a server fault', async () => {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set({ 'x-user-id': 'hub-1', 'x-user-email': 'owner@example.com' })
       .send({ query: '{ me { notAField } }' });
 

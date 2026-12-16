@@ -1,18 +1,32 @@
 import type { Identity } from './identity';
 import { getServerIdentity } from './server-identity';
+import { LIMITS, type LimitName } from './limits';
 
 interface GraphQLErrorPayload {
   message: string;
-  extensions?: { code?: string };
+  extensions?: { code?: string; limit?: string };
 }
 
 export class GraphQLRequestError extends Error {
   code?: string;
+  limit?: string;
 
   constructor(errors: GraphQLErrorPayload[]) {
     super(errors[0]?.message ?? 'GraphQL request failed');
     this.code = errors[0]?.extensions?.code;
+    this.limit = errors[0]?.extensions?.limit;
   }
+}
+
+// The Rule 30 limit the backend refused a write for, or null for any other
+// error - which the caller rethrows, so only this refusal becomes a message.
+export function limitReached(error: unknown): LimitName | null {
+  return error instanceof GraphQLRequestError &&
+    error.code === 'LIMIT_REACHED' &&
+    error.limit !== undefined &&
+    Object.hasOwn(LIMITS, error.limit)
+    ? (error.limit as LimitName)
+    : null;
 }
 
 export function isMissing(error: unknown): boolean {
@@ -50,6 +64,10 @@ export async function graphqlFetch<T>(
         : {}),
       ...(caller?.image
         ? { 'x-user-image': encodeURIComponent(caller.image) }
+        : {}),
+      // ADR-019. Unset sends nothing, and the backend refuses every call.
+      ...(process.env.BACKEND_SECRET
+        ? { 'x-backend-secret': process.env.BACKEND_SECRET }
         : {}),
     },
     body: JSON.stringify({ query, variables }),

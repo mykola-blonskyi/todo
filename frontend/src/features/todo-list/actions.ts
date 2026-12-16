@@ -3,20 +3,30 @@
 import { revalidatePath } from 'next/cache';
 import { getLocale } from 'next-intl/server';
 import { redirect } from '@shared/lib/i18n/navigation';
-import { graphqlFetch } from '@shared/lib/graphql-client';
+import { graphqlFetch, limitReached } from '@shared/lib/graphql-client';
+import type { LimitName } from '@shared/lib/limits';
 
-export async function renameListAction(id: string, formData: FormData) {
+export async function renameListAction(
+  id: string,
+  formData: FormData,
+): Promise<LimitName | undefined> {
   const title = formData.get('title');
   if (typeof title !== 'string' || !title.trim()) {
     return;
   }
 
-  await graphqlFetch(
-    `mutation RenameList($id: ID!, $title: String!) {
-      renameList(id: $id, title: $title) { id }
-    }`,
-    { id, title },
-  );
+  try {
+    await graphqlFetch(
+      `mutation RenameList($id: ID!, $title: String!) {
+        renameList(id: $id, title: $title) { id }
+      }`,
+      { id, title },
+    );
+  } catch (error) {
+    const limit = limitReached(error);
+    if (!limit) throw error;
+    return limit;
+  }
 
   revalidatePath('/[locale]/lists/[id]', 'page');
 }
@@ -54,18 +64,27 @@ export async function deleteListAction(id: string) {
   redirect({ href: '/', locale });
 }
 
-export async function createTaskAction(listId: string, formData: FormData) {
+export async function createTaskAction(
+  listId: string,
+  formData: FormData,
+): Promise<LimitName | undefined> {
   const title = formData.get('title');
   if (typeof title !== 'string' || !title.trim()) {
     return;
   }
 
-  await graphqlFetch(
-    `mutation CreateTask($listId: ID!, $title: String!) {
-      createTask(listId: $listId, title: $title) { id }
-    }`,
-    { listId, title },
-  );
+  try {
+    await graphqlFetch(
+      `mutation CreateTask($listId: ID!, $title: String!) {
+        createTask(listId: $listId, title: $title) { id }
+      }`,
+      { listId, title },
+    );
+  } catch (error) {
+    const limit = limitReached(error);
+    if (!limit) throw error;
+    return limit;
+  }
 
   revalidatePath('/[locale]/lists/[id]', 'page');
 }
@@ -85,17 +104,23 @@ export async function updateTaskAction(
   id: string,
   title: string,
   dueDate: string | null,
-) {
+): Promise<LimitName | undefined> {
   if (!title.trim()) {
     return;
   }
 
-  await graphqlFetch(
-    `mutation UpdateTask($id: ID!, $title: String, $dueDate: DateTime) {
-      updateTask(id: $id, title: $title, dueDate: $dueDate) { id }
-    }`,
-    { id, title, dueDate },
-  );
+  try {
+    await graphqlFetch(
+      `mutation UpdateTask($id: ID!, $title: String, $dueDate: DateTime) {
+        updateTask(id: $id, title: $title, dueDate: $dueDate) { id }
+      }`,
+      { id, title, dueDate },
+    );
+  } catch (error) {
+    const limit = limitReached(error);
+    if (!limit) throw error;
+    return limit;
+  }
 
   revalidatePath('/[locale]/lists/[id]', 'page');
 }

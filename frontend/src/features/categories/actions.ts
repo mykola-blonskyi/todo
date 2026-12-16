@@ -1,36 +1,54 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { graphqlFetch } from '@shared/lib/graphql-client';
+import { graphqlFetch, limitReached } from '@shared/lib/graphql-client';
+import type { LimitName } from '@shared/lib/limits';
 
-export async function createCategoryAction(formData: FormData) {
+export async function createCategoryAction(
+  formData: FormData,
+): Promise<LimitName | undefined> {
   const name = formData.get('name');
   if (typeof name !== 'string' || !name.trim()) {
     return;
   }
 
-  await graphqlFetch(
-    `mutation CreateCategory($name: String!) {
-      createCategory(name: $name) { id }
-    }`,
-    { name },
-  );
+  try {
+    await graphqlFetch(
+      `mutation CreateCategory($name: String!) {
+        createCategory(name: $name) { id }
+      }`,
+      { name },
+    );
+  } catch (error) {
+    const limit = limitReached(error);
+    if (!limit) throw error;
+    return limit;
+  }
 
   revalidatePath('/[locale]/categories', 'page');
 }
 
-export async function renameCategoryAction(id: string, formData: FormData) {
+export async function renameCategoryAction(
+  id: string,
+  formData: FormData,
+): Promise<LimitName | undefined> {
   const name = formData.get('name');
   if (typeof name !== 'string' || !name.trim()) {
     return;
   }
 
-  await graphqlFetch(
-    `mutation RenameCategory($id: ID!, $name: String!) {
-      renameCategory(id: $id, name: $name) { id }
-    }`,
-    { id, name },
-  );
+  try {
+    await graphqlFetch(
+      `mutation RenameCategory($id: ID!, $name: String!) {
+        renameCategory(id: $id, name: $name) { id }
+      }`,
+      { id, name },
+    );
+  } catch (error) {
+    const limit = limitReached(error);
+    if (!limit) throw error;
+    return limit;
+  }
 
   revalidatePath('/[locale]/categories', 'page');
 }

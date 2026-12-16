@@ -7,6 +7,8 @@ import { Button } from '@ui/components/button';
 import { Input } from '@ui/components/input';
 import { Label } from '@ui/components/label';
 import { Checkbox } from '@ui/components/checkbox';
+import { LimitMessage, type LimitResult } from '@ui/limit-message';
+import { LIMITS } from '@shared/lib/limits';
 import {
   Select,
   SelectContent,
@@ -30,7 +32,7 @@ function newRow(value: string): TaskTitleRow {
 
 interface TemplateFormProps {
   initialValues?: TemplateFormInput;
-  onSubmit: (input: TemplateFormInput) => Promise<void>;
+  onSubmit: (input: TemplateFormInput) => Promise<LimitResult>;
   submitLabel: string;
 }
 
@@ -42,6 +44,7 @@ export function TemplateForm({
   const t = useTranslations('ListTemplates');
   const locale = useLocale();
   const [isPending, startTransition] = useTransition();
+  const [limit, setLimit] = useState<LimitResult>(null);
 
   const [title, setTitle] = useState(initialValues?.title ?? '');
   // Rows carry an id rather than being keyed by position: these are
@@ -98,7 +101,7 @@ export function TemplateForm({
       .filter(Boolean);
 
     startTransition(async () => {
-      await onSubmit({
+      const refused = await onSubmit({
         title,
         taskTitles: trimmedTaskTitles,
         recurrenceType,
@@ -113,6 +116,7 @@ export function TemplateForm({
             : undefined,
         timezone,
       });
+      setLimit(refused);
     });
   }
 
@@ -125,6 +129,7 @@ export function TemplateForm({
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           required
+          maxLength={LIMITS.titleLength}
         />
       </div>
 
@@ -139,6 +144,7 @@ export function TemplateForm({
                   updateTaskTitle(row.id, event.target.value)
                 }
                 placeholder={t('taskTitlePlaceholder')}
+                maxLength={LIMITS.titleLength}
               />
               <Button
                 type="button"
@@ -280,6 +286,7 @@ export function TemplateForm({
         />
       </div>
 
+      <LimitMessage limit={limit} />
       <Button type="submit" disabled={isPending} className="self-start">
         {submitLabel}
       </Button>

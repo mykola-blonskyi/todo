@@ -25,6 +25,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?}
+      # Shared with the frontend below - one panel entry feeds both (ADR-019).
+      BACKEND_SECRET: ${BACKEND_SECRET:?}
       PORT: 4000
     restart: unless-stopped
     # No ports/domain: stays private on Coolify's network (ADR-003 - the
@@ -58,6 +60,7 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
       BACKEND_URL: http://backend:4000/graphql
+      BACKEND_SECRET: ${BACKEND_SECRET:?}
     # Long form, so this waits for the backend to be *healthy* rather than
     # merely started - the short form ignored the healthcheck below it, and on
     # a cold start the frontend took traffic while the backend was still

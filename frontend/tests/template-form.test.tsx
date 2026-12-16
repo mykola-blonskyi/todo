@@ -222,4 +222,28 @@ describe('TemplateForm', () => {
       expect(screen.getByLabelText(label)).toHaveAttribute('min', '1');
     }
   });
+
+  it('shows why the backend refused the template', async () => {
+    const onSubmit = vi.fn().mockResolvedValue('checklistEntries');
+    const user = userEvent.setup();
+    renderWithIntl(
+      <TemplateForm
+        onSubmit={onSubmit}
+        submitLabel="Save"
+        initialValues={{
+          title: 'Cleaning',
+          taskTitles: ['Vacuum'],
+          recurrenceType: 'daily',
+          timezone: 'UTC',
+        }}
+      />,
+    );
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A template can have at most 500 tasks.',
+    );
+  });
 });

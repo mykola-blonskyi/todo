@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   List,
@@ -8,6 +8,7 @@ import {
   TemplateCollaborator,
 } from '@prisma/client';
 import { isDue } from './recurrence';
+import { LIMITS, lockRow } from '../limits';
 
 type TemplateWithCollaborators = ListTemplate & {
   templateCollaborators: TemplateCollaborator[];
@@ -24,21 +25,6 @@ export class OccurrencesService {
   private readonly logger = new Logger(OccurrencesService.name);
 
   constructor(private readonly prisma: PrismaService) {}
-
-  // GraphQL-facing entry point (owner-authorized) - see spawnForTemplate for
-  // the actual Rule 13/14 spawning logic, shared with the cron-driven
-  // spawnAllDueOccurrences below.
-  async spawnDueOccurrence(ownerId: string, templateId: string, now: Date) {
-    const template = await this.prisma.listTemplate.findUnique({
-      where: { id: templateId },
-      include: ACCEPTED_COLLABORATORS,
-    });
-    if (!template || template.ownerId !== ownerId) {
-      throw new NotFoundException('ListTemplate not found');
-    }
-
-    return this.spawnForTemplate(template, now);
-  }
 
   // Cron-facing entry point (TODO-28) - no owner to authorize against, since
   // this runs as the system itself on a schedule, not on behalf of a caller.
@@ -71,7 +57,7 @@ export class OccurrencesService {
   // Rule 13/14: spawns an independent List (with fresh Tasks and accepted
   // ListShares for the template's TemplateCollaborators) if the template is
   // active and its recurrence rule is due at `now`. `now` is an explicit
-  // parameter, not read from the system clock here, so both entry points
+  // parameter, not read from the system clock here, so the cron entry point
   // above (and tests) can drive it directly without faking system time.
   private async spawnForTemplate(
     template: TemplateWithCollaborators,
@@ -86,6 +72,19 @@ export class OccurrencesService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // Rule 30: an owner at the List limit gets nothing until there is room;
+      // returning null leaves lastSpawnedAt alone and the other templates run.
+      await lockRow(tx, 'users', template.ownerId);
+      const owned = await tx.list.count({
+        where: { ownerId: template.ownerId },
+      });
+      if (owned >= LIMITS.listsPerUser) {
+        this.logger.warn(
+          `Skipping ListTemplate ${template.id}: owner is at the List limit`,
+        );
+        return null;
+      }
+
       const list = await tx.list.create({
         data: {
           ownerId: template.ownerId,

@@ -8,6 +8,8 @@ import { cn } from '@shared/lib/utils';
 import { Checkbox } from '@ui/components/checkbox';
 import { Button } from '@ui/components/button';
 import { Input } from '@ui/components/input';
+import { LimitMessage, type LimitResult } from '@ui/limit-message';
+import { LIMITS } from '@shared/lib/limits';
 import {
   toggleTaskDoneAction,
   createTaskAction,
@@ -321,6 +323,7 @@ function LedgerRow({
   const tTasks = useTranslations('Tasks');
   const createTask = createTaskAction.bind(null, list.id);
   const router = useRouter();
+  const [limit, setLimit] = useState<LimitResult>(null);
 
   return (
     <>
@@ -421,16 +424,18 @@ function LedgerRow({
               </table>
               <form
                 action={async (formData) => {
-                  await createTask(formData);
-                  router.refresh();
+                  const refused = await createTask(formData);
+                  setLimit(refused);
+                  if (!refused) router.refresh();
                 }}
-                className="flex gap-2 border-t p-2"
+                className="flex flex-wrap gap-2 border-t p-2"
               >
                 <Input
                   name="title"
                   placeholder={tTasks('createPlaceholder')}
                   aria-label={t('addTaskLabel', { list: list.title })}
                   required
+                  maxLength={LIMITS.titleLength}
                   className="max-w-md"
                 />
                 <Button type="submit" size="sm">
@@ -442,6 +447,7 @@ function LedgerRow({
                 >
                   {t('openFull')} ↗
                 </Link>
+                <LimitMessage limit={limit} className="basis-full" />
               </form>
             </div>
           </td>

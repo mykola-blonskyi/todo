@@ -1,14 +1,10 @@
-import {
-  BadRequestException,
-  ConflictException,
-  HttpException,
-  HttpStatus,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ListShareStatus, Prisma, User } from '@prisma/client';
 import z from 'zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { normalizeEmail } from '../identity/parse-identity';
 import { Invitation } from './invitation.model';
+import { LIMITS, LimitReachedException, lockRow } from '../limits';
 
 // What each state of a ListShare or TemplateCollaborator allows (Rules 4, 14).
 // `final`: a refusal stays on record, so the Owner can neither re-invite nor
@@ -51,7 +47,6 @@ export function toInvitation(entry: {
   };
 }
 
-const DAILY_INVITATION_LIMIT = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const emailSchema = z.email().max(254);
 
@@ -110,16 +105,14 @@ async function invite(
   }
 
   return prisma.$transaction(async (tx) => {
-    // Serializes one sender's invitations so two at once cannot both pass the
-    // count below.
-    await tx.$queryRaw`SELECT id FROM users WHERE id = ${senderId} FOR UPDATE`;
+    await lockRow(tx, 'users', senderId);
     const sent = await tx.invitationSend.count({
       where: { senderId, sentAt: { gt: new Date(Date.now() - DAY_MS) } },
     });
-    if (sent >= DAILY_INVITATION_LIMIT) {
-      throw new HttpException(
-        `You can send ${DAILY_INVITATION_LIMIT} invitations a day. Try again tomorrow.`,
-        HttpStatus.TOO_MANY_REQUESTS,
+    if (sent >= LIMITS.invitationsPerDay) {
+      throw new LimitReachedException(
+        'invitationsPerDay',
+        `You can send ${LIMITS.invitationsPerDay} invitations a day. Try again tomorrow.`,
       );
     }
 

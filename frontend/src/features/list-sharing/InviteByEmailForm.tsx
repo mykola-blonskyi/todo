@@ -2,6 +2,7 @@
 
 import { useId, useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
+import { LIMITS } from '@shared/lib/limits';
 import { Button } from '@ui/components/button';
 import { Input } from '@ui/components/input';
 import { Label } from '@ui/components/label';
@@ -9,11 +10,11 @@ import { cn } from '@shared/lib/utils';
 import type { InviteOutcome } from './types';
 
 const MESSAGE_KEY = {
-  sent: 'inviteSent',
-  invalid: 'inviteInvalid',
-  declined: 'inviteDeclined',
-  limit: 'inviteLimit',
-  error: 'inviteError',
+  sent: 'Sharing.inviteSent',
+  invalid: 'Sharing.inviteInvalid',
+  declined: 'Sharing.inviteDeclined',
+  limit: 'Limits.invitationsPerDay',
+  error: 'Sharing.inviteError',
 } as const satisfies Record<InviteOutcome, string>;
 
 interface InviteByEmailFormProps {
@@ -24,6 +25,8 @@ interface InviteByEmailFormProps {
 // invitation reads the same whether or not the address has an account here.
 export function InviteByEmailForm({ invite }: InviteByEmailFormProps) {
   const t = useTranslations('Sharing');
+  // Root-scoped: the limit refusal reads from Limits, like every other cap.
+  const tAll = useTranslations();
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<{
     outcome: InviteOutcome;
@@ -86,7 +89,10 @@ export function InviteByEmailForm({ invite }: InviteByEmailFormProps) {
         )}
       >
         {result
-          ? t(MESSAGE_KEY[result.outcome], { email: result.email })
+          ? tAll(MESSAGE_KEY[result.outcome], {
+              email: result.email,
+              count: LIMITS.invitationsPerDay,
+            })
           : null}
         {result && result.count % 2 === 0 ? '​' : null}
       </p>
