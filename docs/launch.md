@@ -11,7 +11,8 @@ it needs production and nobody has run it yet.
 ## 1. Before the merge
 
 1. **Duplicate addresses.** The first migration stops if two users share an address once trimmed
-   and lower-cased. Expect no rows. Otherwise merge those users by hand first. Checked locally.
+   and lower-cased. Expect no rows. Otherwise merge those users by hand first. Run in
+   production on 2026-12-16: no rows.
 
    ```sql
    SELECT lower(btrim(email)) AS address, count(*), array_agg(id) AS user_ids
@@ -19,8 +20,9 @@ it needs production and nobody has run it yet.
    ```
 
 2. **Calendar connections.** Each one that reconnects later counts toward Google's lifetime cap
-   of 100 users ([google-verification.md](google-verification.md)). Expect well under 100.
-   Checked locally.
+   of 100 users ([google-verification.md](google-verification.md)). Expect well under 100. Run in
+   production on 2026-12-16: none. So nobody passes the gate, and the demo video needs the
+   "no account has a connection" path in section 6 there.
 
    ```sql
    SELECT count(*) FROM google_calendar_connections;
@@ -28,8 +30,8 @@ it needs production and nobody has run it yet.
 
 3. **Nightly dump.** In Coolify, open the shared Postgres resource, then **Backups**. Confirm that
    `todo` is among the databases dumped and that the last run succeeded. The Privacy Policy
-   promises daily dumps kept for 14 days. Not run: this repository does not record where the
-   dump is configured.
+   promises daily dumps kept for 14 days. Checked on 2026-12-16: 14 dumps, the newest from 03:30 UTC
+   that day, and it contains `todo`.
 4. **Backup.** Take a dump of `todo` and keep it off the server until the launch has settled.
    Not run.
 
