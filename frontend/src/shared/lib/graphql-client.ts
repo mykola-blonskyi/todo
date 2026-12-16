@@ -1,5 +1,3 @@
-import { headers } from 'next/headers';
-import { hubSessionCookie } from '@features/auth/lib/session-cookie';
 import type { Identity } from './identity';
 import { getServerIdentity } from './server-identity';
 
@@ -38,15 +36,6 @@ export async function graphqlFetch<T>(
   const caller = identity ?? (await getServerIdentity());
   const userId = caller?.userId ?? null;
   const email = caller?.email ?? null;
-  let cookie: string | null = null;
-  if (!identity) {
-    // Forwarded on to the hub by searchShareCandidates, which needs the
-    // caller's own .blonskyi.dev session (TODO-54). Only that cookie is
-    // passed through: nothing else here is the hub's to receive, least of
-    // all this app's own session state.
-    const incomingCookie = (await headers()).get('cookie');
-    cookie = incomingCookie ? hubSessionCookie(incomingCookie) : null;
-  }
 
   const res = await fetch(process.env.BACKEND_URL!, {
     method: 'POST',
@@ -62,7 +51,6 @@ export async function graphqlFetch<T>(
       ...(caller?.image
         ? { 'x-user-image': encodeURIComponent(caller.image) }
         : {}),
-      ...(cookie ? { cookie } : {}),
     },
     body: JSON.stringify({ query, variables }),
     cache: 'no-store',

@@ -5,7 +5,8 @@ import { redirect } from '@shared/lib/i18n/navigation';
 import { getLocale } from 'next-intl/server';
 import { graphqlFetch } from '@shared/lib/graphql-client';
 import type { RecurrenceType } from './types';
-import type { ShareCandidate } from '@features/list-sharing';
+import { sendInvitation } from '@features/list-sharing/invite';
+import type { InviteOutcome } from '@features/list-sharing';
 
 export interface TemplateFormInput {
   title: string;
@@ -77,43 +78,21 @@ export async function deleteListTemplateAction(id: string) {
   redirect({ href: '/templates', locale });
 }
 
-export async function searchTemplateCandidatesAction(
+export async function inviteToTemplateAction(
   templateId: string,
-  q: string,
-): Promise<ShareCandidate[]> {
-  if (!q.trim()) {
-    return [];
+  email: string,
+): Promise<InviteOutcome> {
+  const outcome = await sendInvitation(
+    `mutation InviteToTemplate($templateId: ID!, $email: String!) {
+      inviteToTemplate(templateId: $templateId, email: $email) { userId }
+    }`,
+    { templateId, email },
+  );
+
+  if (outcome === 'sent') {
+    revalidatePath('/[locale]/templates/[id]', 'page');
   }
-
-  const data = await graphqlFetch<{
-    searchTemplateCandidates: ShareCandidate[];
-  }>(
-    `query SearchTemplateCandidates($templateId: ID!, $q: String!) {
-      searchTemplateCandidates(templateId: $templateId, q: $q) {
-        hubUserId
-        email
-        name
-        image
-      }
-    }`,
-    { templateId, q },
-  );
-
-  return data.searchTemplateCandidates;
-}
-
-export async function addTemplateCollaboratorAction(
-  templateId: string,
-  candidate: ShareCandidate,
-) {
-  await graphqlFetch(
-    `mutation AddTemplateCollaborator($templateId: ID!, $candidate: ShareCandidateInput!) {
-      addTemplateCollaborator(templateId: $templateId, candidate: $candidate) { id }
-    }`,
-    { templateId, candidate },
-  );
-
-  revalidatePath('/[locale]/templates/[id]', 'page');
+  return outcome;
 }
 
 export async function removeTemplateCollaboratorAction(

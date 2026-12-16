@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { renderWithIntl } from './setup/render';
+import userEvent from '@testing-library/user-event';
 import { CollaboratorsList } from '@/features/list-sharing/CollaboratorsList';
+import { removeCollaboratorAction } from '@/features/list-sharing/actions';
 
 vi.mock('@/features/list-sharing/actions', () => ({
   removeCollaboratorAction: vi.fn(),
@@ -16,6 +18,7 @@ describe('CollaboratorsList', () => {
       <CollaboratorsList
         listId="list-1"
         collaborators={[]}
+        invitations={[]}
         isOwner
         myUserId="user-1"
       />,
@@ -42,6 +45,7 @@ describe('CollaboratorsList', () => {
             image: null,
           },
         ]}
+        invitations={[]}
         isOwner={false}
         myUserId="user-2"
       />,
@@ -75,6 +79,7 @@ describe('CollaboratorsList', () => {
             image: null,
           },
         ]}
+        invitations={[]}
         isOwner
         myUserId="owner-id"
       />,
@@ -84,5 +89,36 @@ describe('CollaboratorsList', () => {
     expect(
       screen.queryByRole('button', { name: 'Leave' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows the owner pending and declined invitations by address only, removable only while pending', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(
+      <CollaboratorsList
+        listId="list-1"
+        collaborators={[]}
+        invitations={[
+          { userId: 'user-4', email: 'pending@example.com', status: 'pending' },
+          {
+            userId: 'user-5',
+            email: 'declined@example.com',
+            status: 'declined',
+          },
+        ]}
+        isOwner
+        myUserId="owner-id"
+      />,
+    );
+
+    const pending = screen.getByText('pending@example.com').closest('li')!;
+    const declined = screen.getByText('declined@example.com').closest('li')!;
+    expect(within(pending).getByText('Pending')).toBeInTheDocument();
+    expect(within(declined).getByText('Declined')).toBeInTheDocument();
+    expect(
+      within(declined).queryByRole('button', { name: 'Remove' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(pending).getByRole('button', { name: 'Remove' }));
+    expect(removeCollaboratorAction).toHaveBeenCalledWith('list-1', 'user-4');
   });
 });

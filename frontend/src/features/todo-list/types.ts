@@ -1,4 +1,4 @@
-import type { Collaborator } from '@features/list-sharing';
+import type { Collaborator, Invitation } from '@features/list-sharing';
 import type { Comment } from '@features/comments';
 
 export interface Task {
@@ -16,6 +16,8 @@ export interface ListDetailData {
   isOwner: boolean;
   tasks: Task[];
   collaborators: Collaborator[];
+  // Owner only; [] for everyone else.
+  invitations: Invitation[];
   templateId: string | null;
   // Occurrence date for a template-spawned List - see ListMetaControls.
   createdAt: string;

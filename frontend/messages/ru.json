@@ -120,11 +120,6 @@
   },
   "Sharing": {
     "title": "Поделиться",
-    "searchLabel": "Найти человека, чтобы пригласить",
-    "searchPlaceholder": "Поиск по имени или email",
-    "noResults": "Совпадений для «{query}» не найдено",
-    "searchError": "Не удалось выполнить поиск. Попробуйте ещё раз через мгновение.",
-    "invited": "Приглашение отправлено: {name}",
     "pendingInvitesTitle": "Ожидающие приглашения",
     "acceptButton": "Принять",
     "declineButton": "Отклонить",
@@ -132,7 +127,16 @@
     "removeButton": "Удалить",
     "leaveButton": "Покинуть",
     "inviteError": "Не удалось отправить приглашение. Попробуйте ещё раз через мгновение.",
-    "resultCount": "{count, plural, =0 {Нет совпадений} one {# совпадение} few {# совпадения} many {# совпадений} other {# совпадения}}"
+    "emailLabel": "Адрес электронной почты",
+    "emailPlaceholder": "name@example.com",
+    "inviteButton": "Пригласить",
+    "inviteSent": "Приглашение отправлено на {email}",
+    "inviteInvalid": "Введите полный адрес электронной почты другого человека.",
+    "inviteDeclined": "Этот человек уже отклонил прошлое приглашение сюда.",
+    "inviteLimit": "Достигнут лимит: 20 приглашений за 24 часа. Попробуйте позже.",
+    "statusPending": "Ожидает ответа",
+    "statusDeclined": "Отклонено",
+    "templateInvite": "Шаблон"
   },
   "Comments": {
     "title": "Комментарии",
@@ -186,13 +190,7 @@
     "statusActive": "Активен",
     "statusPaused": "Приостановлен",
     "collaboratorsTitle": "Участники по умолчанию",
-    "collaboratorSearchLabel": "Найти человека, чтобы добавить",
-    "collaboratorSearchPlaceholder": "Поиск по имени или email",
-    "collaboratorSearchError": "Не удалось выполнить поиск. Попробуйте ещё раз через мгновение.",
-    "noResults": "Совпадений для «{query}» не найдено",
-    "added": "Добавлен: {name}",
-    "removeCollaboratorButton": "Удалить",
-    "addCollaboratorError": "Не удалось добавить этого человека. Попробуйте ещё раз через мгновение."
+    "removeCollaboratorButton": "Удалить"
   },
   "Categories": {
     "title": "Категории",

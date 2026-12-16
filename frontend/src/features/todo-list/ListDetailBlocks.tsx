@@ -5,7 +5,8 @@ import { Label } from '@ui/components/label';
 import { Badge } from '@ui/components/badge';
 import { cn } from '@shared/lib/utils';
 import { formatOccurrenceDate } from '@shared/lib/dates';
-import { ShareSearch, CollaboratorsList } from '@features/list-sharing';
+import { InviteByEmailForm, CollaboratorsList } from '@features/list-sharing';
+import { inviteToListAction } from '@features/list-sharing/actions';
 import {
   CommentThread,
   addListCommentAction,
@@ -246,12 +247,13 @@ export function ListSharingSection({
               {tSharing('title')}
             </h2>
           ) : null}
-          <ShareSearch listId={list.id} />
+          <InviteByEmailForm invite={inviteToListAction.bind(null, list.id)} />
         </section>
       ) : null}
       <CollaboratorsList
         listId={list.id}
         collaborators={list.collaborators}
+        invitations={list.invitations}
         isOwner={list.isOwner}
         myUserId={myUserId}
       />

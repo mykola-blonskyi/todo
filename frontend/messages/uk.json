@@ -120,11 +120,6 @@
   },
   "Sharing": {
     "title": "Поділитися",
-    "searchLabel": "Знайти людину, щоб запросити",
-    "searchPlaceholder": "Пошук за іменем або email",
-    "noResults": "Збігів для «{query}» не знайдено",
-    "searchError": "Не вдалося виконати пошук. Спробуйте ще раз за мить.",
-    "invited": "Запрошено {name}",
     "pendingInvitesTitle": "Очікувані запрошення",
     "acceptButton": "Прийняти",
     "declineButton": "Відхилити",
@@ -132,7 +127,16 @@
     "removeButton": "Видалити",
     "leaveButton": "Покинути",
     "inviteError": "Не вдалося надіслати запрошення. Спробуйте ще раз за мить.",
-    "resultCount": "{count, plural, =0 {Немає збігів} one {# збіг} few {# збіги} many {# збігів} other {# збігу}}"
+    "emailLabel": "Адреса електронної пошти",
+    "emailPlaceholder": "name@example.com",
+    "inviteButton": "Запросити",
+    "inviteSent": "Запрошення надіслано на {email}",
+    "inviteInvalid": "Введіть повну адресу електронної пошти іншої людини.",
+    "inviteDeclined": "Ця людина вже відхилила попереднє запрошення сюди.",
+    "inviteLimit": "Досягнуто ліміту: 20 запрошень за 24 години. Спробуйте пізніше.",
+    "statusPending": "Очікує відповіді",
+    "statusDeclined": "Відхилено",
+    "templateInvite": "Шаблон"
   },
   "Comments": {
     "title": "Коментарі",
@@ -186,13 +190,7 @@
     "statusActive": "Активний",
     "statusPaused": "Призупинено",
     "collaboratorsTitle": "Учасники за замовчуванням",
-    "collaboratorSearchLabel": "Знайти людину, щоб додати",
-    "collaboratorSearchPlaceholder": "Пошук за іменем або email",
-    "collaboratorSearchError": "Не вдалося виконати пошук. Спробуйте ще раз за мить.",
-    "noResults": "Збігів для «{query}» не знайдено",
-    "added": "Додано {name}",
-    "removeCollaboratorButton": "Видалити",
-    "addCollaboratorError": "Не вдалося додати цю людину. Спробуйте ще раз за мить."
+    "removeCollaboratorButton": "Видалити"
   },
   "Categories": {
     "title": "Категорії",

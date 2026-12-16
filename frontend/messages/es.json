@@ -120,11 +120,6 @@
   },
   "Sharing": {
     "title": "Compartir",
-    "searchLabel": "Buscar a alguien para invitar",
-    "searchPlaceholder": "Buscar por nombre o email",
-    "noResults": "Sin coincidencias para “{query}”",
-    "searchError": "No se pudo buscar en este momento. Inténtalo de nuevo enseguida.",
-    "invited": "Has invitado a {name}",
     "pendingInvitesTitle": "Invitaciones pendientes",
     "acceptButton": "Aceptar",
     "declineButton": "Rechazar",
@@ -132,7 +127,16 @@
     "removeButton": "Eliminar",
     "leaveButton": "Salir",
     "inviteError": "No se pudo enviar la invitación. Inténtalo de nuevo enseguida.",
-    "resultCount": "{count, plural, =0 {Sin coincidencias} one {# coincidencia} other {# coincidencias}}"
+    "emailLabel": "Correo electrónico",
+    "emailPlaceholder": "nombre@ejemplo.com",
+    "inviteButton": "Invitar",
+    "inviteSent": "Invitación enviada a {email}",
+    "inviteInvalid": "Escribe la dirección de correo completa de otra persona.",
+    "inviteDeclined": "Esta persona ya rechazó una invitación anterior aquí.",
+    "inviteLimit": "Has alcanzado el límite de 20 invitaciones cada 24 horas. Inténtalo más tarde.",
+    "statusPending": "Pendiente",
+    "statusDeclined": "Rechazada",
+    "templateInvite": "Plantilla"
   },
   "Comments": {
     "title": "Comentarios",
@@ -186,13 +190,7 @@
     "statusActive": "Activa",
     "statusPaused": "Pausada",
     "collaboratorsTitle": "Colaboradores predeterminados",
-    "collaboratorSearchLabel": "Buscar a alguien para añadir",
-    "collaboratorSearchPlaceholder": "Buscar por nombre o email",
-    "collaboratorSearchError": "No se pudo buscar en este momento. Inténtalo de nuevo enseguida.",
-    "noResults": "Sin coincidencias para “{query}”",
-    "added": "Has añadido a {name}",
-    "removeCollaboratorButton": "Eliminar",
-    "addCollaboratorError": "No se pudo añadir a esa persona. Inténtalo de nuevo enseguida."
+    "removeCollaboratorButton": "Eliminar"
   },
   "Categories": {
     "title": "Categorías",
