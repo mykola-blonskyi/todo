@@ -34,6 +34,8 @@ export function SettingsPage({
           <GoogleCalendarSettings
             connected={nav.user.googleCalendarConnected}
             needsReconnect={nav.user.googleCalendarNeedsReconnect}
+            available={nav.user.googleCalendarAvailable}
+            verified={nav.user.googleCalendarVerified}
             banner={googleCalendarBanner}
             className="px-4 py-3"
           />

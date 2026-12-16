@@ -17,6 +17,8 @@ export const nav: NavData = {
     name: 'Mykola',
     googleCalendarConnected: false,
     googleCalendarNeedsReconnect: false,
+    googleCalendarAvailable: true,
+    googleCalendarVerified: true,
   },
   categories: [
     { id: 'c-work', name: 'Work', createdAt: '2026-09-01T00:00:00.000Z' },

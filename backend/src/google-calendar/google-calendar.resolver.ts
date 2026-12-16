@@ -32,6 +32,18 @@ export class GoogleCalendarResolver {
     return this.googleCalendarService.needsReconnect(user.id);
   }
 
+  // Whether the Rule 33 gate is open, so Settings can warn that a Disconnect
+  // cannot be undone while it is closed.
+  @ResolveField(() => Boolean)
+  googleCalendarVerified() {
+    return this.googleCalendarService.isVerified();
+  }
+
+  @ResolveField(() => Boolean)
+  googleCalendarAvailable(@Parent() user: User) {
+    return this.googleCalendarService.canConnect(user.id);
+  }
+
   @Mutation(() => Boolean)
   async connectGoogleCalendar(
     @CurrentUser() identity: Identity,

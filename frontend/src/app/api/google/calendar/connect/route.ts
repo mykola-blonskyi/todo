@@ -5,11 +5,14 @@ import { routing } from '@shared/lib/i18n/routing';
 import { LOCALE_COOKIE, parseLocale } from '@shared/lib/i18n/config';
 import {
   GOOGLE_OAUTH_STATE_COOKIE,
+  googleCalendarAvailable,
   googleCalendarRedirectUri,
 } from '../shared';
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
-const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+// The narrowest scope that can insert, update and delete events in the
+// primary calendar - why not calendar.app.created: docs/google-verification.md.
+const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned';
 
 // Entry point for the "Connect Google Calendar" action in Settings. Not
 // covered by proxy.ts's page-auth gate (its matcher excludes /api), so
@@ -27,6 +30,17 @@ export async function GET(request: NextRequest) {
       `${process.env.APP_URL}/${locale}/settings`,
     );
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Refused Users land back on Settings, which explains why (Rule 33).
+  const settingsUrl = new URL(`${process.env.APP_URL}/${locale}/settings`);
+  try {
+    if (!(await googleCalendarAvailable(identity))) {
+      return NextResponse.redirect(settingsUrl);
+    }
+  } catch {
+    settingsUrl.searchParams.set('googleCalendar', 'error');
+    return NextResponse.redirect(settingsUrl);
   }
 
   // Random per-attempt nonce, round-tripped through Google and checked

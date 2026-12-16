@@ -271,9 +271,9 @@ field-meaning changes.
 `GoogleCalendarConnection.accessToken`/`refreshToken` are never stored in plaintext (ADR-004). Each
 value is encrypted individually with AES-256-GCM, a fresh random IV per encryption, keyed by the
 `TOKEN_ENCRYPTION_KEY` env var (32 raw bytes, base64-encoded). The key is generated per environment
-(dev/prod each get their own) and is never derived from or shared with the hub's own secrets — only
-`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are reused from the hub (ADR-004); the encryption key is
-todolist's own.
+(dev/prod each get their own) and is never derived from or shared with the hub's own secrets.
+`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` belong to todolist's own Google Cloud project (ADR-019,
+which superseded ADR-004's reuse of the hub's client).
 
 Google only re-issues a `refresh_token` when the consent screen is forced (`prompt=consent`, which
 the connect flow always sets) — a reconnect that omits one from Google's response keeps the
@@ -348,6 +348,9 @@ todolist notices this **lazily** — only when it next tries to use the grant, b
 Google in the background. Two calls can notice it:
 
 - a token refresh Google answers with `invalid_grant`
+- a token refresh Google answers with `unauthorized_client`, which is what Google returns when the
+  refresh token was issued to a different OAuth client. Every connection made before todolist moved
+  to its own Google Cloud project (ADR-019) ends this way, and only a reconnect fixes it
 - a Calendar API call Google answers with `401`, which matters because the stored access token
   stays usable for up to an hour after the revoke and no refresh is attempted in that window
 
@@ -363,8 +366,10 @@ Two Google responses that look identical are deliberately **not** treated as a r
 
 - `invalid_grant` from the initial code exchange, which means a stale or already-used authorization
   code — "start the flow again", not "the grant is gone"
-- any other token-endpoint failure (`invalid_client`, a 5xx, a network error), which says nothing
-  about whether the User still trusts us
+- any other token-endpoint failure (`invalid_client`, `deleted_client`, a 5xx, a network error),
+  which says nothing about whether the User still trusts us. `invalid_client` and `deleted_client`
+  mean our own client id or secret is wrong, and flagging on them would mark every User at once for
+  a mistake only a configuration fix can repair
 
 Everything Rule 27 says about the User's data still holds: a stale connection is flagged, never
 cleaned up behind their back, and the Calendar events already synced stay in their calendar
@@ -418,3 +423,12 @@ Calendar, or delete the account. The backend enforces this, not only the UI.
 
 Until Google verifies todolist's use of Calendar, only a User who already has a
 GoogleCalendarConnection may connect or reconnect. Everyone else is told it is not available yet.
+
+The backend enforces this in the connect mutation, before anything is sent to Google, and answers
+`googleCalendarAvailable` on the User so the frontend never decides it alone. The
+`GOOGLE_CALENDAR_VERIFIED` setting opens Calendar to everyone; it is off by default and is switched
+on only once Google has approved the scope (docs/google-verification.md).
+
+Disconnecting deletes the GoogleCalendarConnection (Rule 27), so a User who disconnects while the
+gate is closed cannot connect again until it opens, and the Disconnect confirmation says so. A User
+whose connection needs a reconnect (Rule 29) still has the row and may reconnect.

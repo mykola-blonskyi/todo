@@ -6,10 +6,16 @@ import { DisconnectGoogleCalendarButton } from './DisconnectGoogleCalendarButton
 
 interface GoogleCalendarSettingsProps {
   connected: boolean;
-  // Connected, but Google no longer honours the grant - the User revoked it
-  // from their Google Account (Rule 29). Only a reconnect fixes it, so the
+  // Connected, but Google no longer honours the grant - revoked from the
+  // User's Google Account, or issued to our previous OAuth client (Rule 29). Only a reconnect fixes it, so the
   // section says so instead of showing a plain "Connected" badge.
   needsReconnect?: boolean;
+  // False until Google verifies todolist's Calendar project, for Users who
+  // have never connected (Rule 33). A connected User is always available.
+  available: boolean;
+  // Whether the Rule 33 gate is open; while closed a Disconnect cannot be
+  // followed by a new connect, and the confirmation says so.
+  verified: boolean;
   banner: 'connected' | 'error' | null;
   className?: string;
 }
@@ -19,6 +25,8 @@ interface GoogleCalendarSettingsProps {
 export function GoogleCalendarSettings({
   connected,
   needsReconnect = false,
+  available,
+  verified,
   banner,
   className,
 }: GoogleCalendarSettingsProps) {
@@ -32,7 +40,11 @@ export function GoogleCalendarSettings({
         <p className="text-sm text-destructive">{t('connectError')}</p>
       ) : null}
       {!connected ? (
-        <ConnectLink label={t('connectButton')} />
+        available ? (
+          <ConnectLink label={t('connectButton')} />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t('notAvailable')}</p>
+        )
       ) : needsReconnect ? (
         <>
           <Badge variant="destructive" className="self-start">
@@ -42,14 +54,14 @@ export function GoogleCalendarSettings({
             {t('reconnectExplanation')}
           </p>
           <ConnectLink label={t('reconnectButton')} />
-          <DisconnectGoogleCalendarButton />
+          <DisconnectGoogleCalendarButton canReconnect={verified} />
         </>
       ) : (
         <>
           <Badge variant="secondary" className="self-start">
             {t('connected')}
           </Badge>
-          <DisconnectGoogleCalendarButton />
+          <DisconnectGoogleCalendarButton canReconnect={verified} />
         </>
       )}
     </div>
