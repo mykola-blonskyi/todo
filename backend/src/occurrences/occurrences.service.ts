@@ -76,7 +76,7 @@ export class OccurrencesService {
       // returning null leaves lastSpawnedAt alone and the other templates run.
       await lockRow(tx, 'users', template.ownerId);
       const owned = await tx.list.count({
-        where: { ownerId: template.ownerId },
+        where: { ownerId: template.ownerId, archivedAt: null },
       });
       if (owned >= LIMITS.listsPerUser) {
         this.logger.warn(

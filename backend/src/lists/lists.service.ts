@@ -36,7 +36,9 @@ export class ListsService {
     const trimmed = this.requireTitle(title);
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, 'users', ownerId);
-      const owned = await tx.list.count({ where: { ownerId } });
+      const owned = await tx.list.count({
+        where: { ownerId, archivedAt: null },
+      });
       if (owned >= LIMITS.listsPerUser) {
         throw new LimitReachedException(
           'listsPerUser',

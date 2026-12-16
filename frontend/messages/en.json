@@ -555,7 +555,7 @@
     "commentLength": "Comments can be at most {count} characters. Shorten it and try again.",
     "tasksPerList": "This list has {count} tasks, the most allowed. Delete one to add another.",
     "checklistEntries": "A template can have at most {count} tasks. Remove some and try again.",
-    "listsPerUser": "You have {count} lists, the most allowed, counting archived ones. Delete one to create another.",
+    "listsPerUser": "You have {count} lists, the most allowed. Archived lists do not count. Delete one to create another.",
     "templatesPerUser": "You have {count} templates, the most allowed. Delete one to create another.",
     "requestsPerMinute": "Too many changes in a short time. Wait a minute and try again.",
     "invitationsPerDay": "You've reached the limit of {count} invitations per 24 hours. Try again later."

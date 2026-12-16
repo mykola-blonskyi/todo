@@ -8,7 +8,7 @@ export const LIMITS = {
   commentLength: 2000,
   tasksPerList: 500,
   checklistEntries: 500, // ListTemplate.taskTitles length
-  listsPerUser: 200, // owned, archived included
+  listsPerUser: 200, // owned, archived ones not counted
   templatesPerUser: 50,
   invitationsPerDay: 20, // List and template invitations created, per rolling 24 hours
   requestsPerMinute: 300,
