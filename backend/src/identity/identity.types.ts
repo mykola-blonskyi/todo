@@ -7,4 +7,8 @@ export interface Identity {
   email: string;
   name?: string;
   image?: string;
+  // When this session's sign-in happened, so a session older than an account
+  // deletion cannot recreate the account (Rule 31). Missing on sessions from
+  // before the header existed.
+  signedInAt?: Date;
 }
