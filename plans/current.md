@@ -256,5 +256,5 @@ Wave 3:
 Owner's steps:
 - [ ] Create the Google Cloud project, verify the domain, submit for verification
 - [x] Add `BACKEND_SECRET` in Coolify (owner, 2026-12-16)
-- [ ] Finish docs/launch.md step 1, merge the epic, then re-register the `todolist` client with
-      `REGISTER_OPEN_REGISTRATION=true`
+- [x] Merge the epic, open registration at login, turn the demo on (2026-12-16)
+- [ ] Sign in with a Google account that never used todolist (docs/launch.md step 6)
