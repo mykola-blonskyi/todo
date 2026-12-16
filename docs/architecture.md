@@ -15,7 +15,8 @@ app) — see [ADR-006](decisions.md) for why the two were merged from separately
 
 ## Goals
 
-- Reuse the hub's existing SSO and per-project access control rather than re-implementing auth
+- Reuse login's SSO rather than re-implementing auth; anyone login does not block can sign up
+  (ADR-019), with the same limits for everyone (Rule 30) and no directory of other users
 - Let a List owner share it with specific collaborators, who can mark tasks done and comment, but
   not edit the list's content
 - Optional, explicit, one-way sync of individual tasks to each user's own Google Calendar
@@ -113,7 +114,8 @@ User → todo.blonskyi.dev → frontend middleware (proxy.ts)
   no cookie ever shared with the hub or login)
 → absent → the home page, sign-in, Terms or Privacy render signed out; anything else redirects to
   todolist's own sign-in page, callbackUrl = the exact deep-link path
-→ sign-in page form POSTs to /api/auth/signin/login → Auth.js redirects to login's /authorize
+→ sign-in page form POSTs to /api/auth/signin/login, always with a callbackUrl (the deep link, or
+  /{locale}; without one Auth.js reuses the last sign-out's redirect, the sign-in page) → Auth.js redirects to login's /authorize
   (PKCE + state) → login/Google → login redirects back to /api/auth/callback/login → Auth.js
   exchanges the code, verifies the ID token against login's JWKS, sets the session cookie
 → present → serve page
@@ -125,8 +127,7 @@ User → todo.blonskyi.dev → frontend middleware (proxy.ts)
   identitySub (ADR-003, ADR-019); when no row has the identitySub but a DeletedAccount tombstone
   does, a session that signed in before the deletion gets ACCOUNT_DELETED instead (Rule 31)
   — login has already checked the user is not blocked and recorded the todolist client_members
-  grant before issuing a token
-  at all, so no separate access-gate call is needed (ADR-016)
+  grant before issuing a token, so no separate access-gate call is needed (ADR-016)
 
 Demo account (Rule 32, only while `DEMO_ENABLED=true` on both apps): the "Try the demo" form on the
 sign-in and home pages POSTs to /api/auth/callback/demo, an Auth.js Credentials provider that reads
