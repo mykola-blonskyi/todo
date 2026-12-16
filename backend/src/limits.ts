@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 // business-rules.md Rule 30. frontend/src/shared/lib/limits.ts holds the same
@@ -33,8 +33,10 @@ export function requireMaxLength(
   value: string,
   limit: 'titleLength' | 'commentLength',
   what: string,
+  current?: string,
 ) {
-  if (value.length > LIMITS[limit]) {
+  // An unchanged value passes, so content from before the limit stays editable.
+  if (value !== current && value.length > LIMITS[limit]) {
     throw new LimitReachedException(
       limit,
       `${what} must be at most ${LIMITS[limit]} characters`,
@@ -50,5 +52,14 @@ export async function lockRow(
   table: 'users' | 'lists',
   id: string,
 ) {
-  await tx.$queryRaw`SELECT 1 FROM ${Prisma.raw(`"${table}"`)} WHERE id = ${id} FOR UPDATE`;
+  const rows = await tx.$queryRaw<
+    unknown[]
+  >`SELECT 1 FROM ${Prisma.raw(`"${table}"`)} WHERE id = ${id} FOR UPDATE`;
+  // Deleted since the caller's ownership check: counting an empty parent
+  // would pass, then the insert would fail on its foreign key.
+  if (rows.length === 0) {
+    throw new NotFoundException(
+      table === 'users' ? 'User not found' : 'List not found',
+    );
+  }
 }

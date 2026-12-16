@@ -479,6 +479,55 @@ describe('Rule 30 limits and request hardening', () => {
       expect(renamed.errors).toBeUndefined();
     });
 
+    it('a Task or ListTemplate keeps its over-limit title through other edits', async () => {
+      const owner = await seedOwner();
+      const longTitle = 'L'.repeat(250);
+      const list = await seedList(owner.id);
+      const task = await testDb.task.create({
+        data: { listId: list.id, title: longTitle },
+      });
+      const template = await testDb.listTemplate.update({
+        where: { id: (await seedTemplate(owner.id)).id },
+        data: { title: longTitle },
+      });
+
+      const taskEdit = await graphql(
+        `
+          mutation ($id: ID!, $t: String) {
+            updateTask(id: $id, title: $t, dueDate: "2026-03-10") {
+              id
+            }
+          }
+        `,
+        { id: task.id, t: longTitle },
+      );
+      expect(taskEdit.errors).toBeUndefined();
+      const templateEdit = await graphql(
+        `
+          mutation ($id: ID!, $t: String) {
+            updateListTemplate(id: $id, title: $t, taskTitles: ["A"]) {
+              id
+            }
+          }
+        `,
+        { id: template.id, t: longTitle },
+      );
+      expect(templateEdit.errors).toBeUndefined();
+      expectLimit(
+        await graphql(
+          `
+            mutation ($id: ID!, $t: String) {
+              updateTask(id: $id, title: $t) {
+                id
+              }
+            }
+          `,
+          { id: task.id, t: `${longTitle}!` },
+        ),
+        'titleLength',
+      );
+    });
+
     it('a template over the checklist limits can be saved as is and shrunk', async () => {
       const owner = await seedOwner();
       const longEntry = 'E'.repeat(250);
@@ -649,6 +698,16 @@ describe('Rule 30 limits and request hardening', () => {
     it('answers 401 to a wrong one', async () => {
       const res = await post()
         .set('x-backend-secret', 'wrong-secret')
+        .send({ query: '{ me { id } }' });
+
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual(refusal);
+    });
+
+    it('covers every path Apollo serves under /graphql', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/graphql/x')
+        .set(OWNER)
         .send({ query: '{ me { id } }' });
 
       expect(res.status).toBe(401);

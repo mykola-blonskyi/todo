@@ -99,13 +99,13 @@ export class TasksService {
     id: string,
     updates: { title?: string; dueDate?: Date | null },
   ) {
-    await this.requireOwnedTask(ownerId, id);
+    const task = await this.requireOwnedTask(ownerId, id);
 
     return this.prisma.task.update({
       where: { id },
       data: {
         ...(updates.title !== undefined && {
-          title: this.requireTitle(updates.title),
+          title: this.requireTitle(updates.title, task.title),
         }),
         ...(updates.dueDate !== undefined && { dueDate: updates.dueDate }),
       },
@@ -154,12 +154,15 @@ export class TasksService {
     });
   }
 
-  private requireTitle(title: string | null | undefined): string {
+  private requireTitle(
+    title: string | null | undefined,
+    current?: string,
+  ): string {
     const trimmed = title?.trim();
     if (!trimmed) {
       throw new BadRequestException('Task title must not be empty');
     }
-    return requireMaxLength(trimmed, 'titleLength', 'Task title');
+    return requireMaxLength(trimmed, 'titleLength', 'Task title', current);
   }
 
   private async requireOwnedList(ownerId: string, listId: string) {

@@ -145,7 +145,7 @@ export class ListTemplatesService {
       where: { id },
       data: {
         ...(updates.title !== undefined && {
-          title: this.requireTitle(updates.title),
+          title: this.requireTitle(updates.title, existing.title),
         }),
         ...(updates.taskTitles !== undefined && {
           taskTitles: this.requireTaskTitles(
@@ -273,12 +273,20 @@ export class ListTemplatesService {
     return true;
   }
 
-  private requireTitle(title: string | null | undefined): string {
+  private requireTitle(
+    title: string | null | undefined,
+    current?: string,
+  ): string {
     const trimmed = title?.trim();
     if (!trimmed) {
       throw new BadRequestException('ListTemplate title must not be empty');
     }
-    return requireMaxLength(trimmed, 'titleLength', 'ListTemplate title');
+    return requireMaxLength(
+      trimmed,
+      'titleLength',
+      'ListTemplate title',
+      current,
+    );
   }
 
   // Content already over a limit stays editable down (Rule 30): an existing
