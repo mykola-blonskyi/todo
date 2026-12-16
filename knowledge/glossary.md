@@ -30,13 +30,20 @@ from, and no longer gated by, hub-level **Project Access** (below) — see ADR-0
 
 ---
 
-### Project Access (hub term, superseded for todolist by ADR-016)
+### Open registration
 
-The hub-level grant (row in `project_access`) that used to let a given user open todolist at all,
-checked via the hub's `/api/auth/validate` endpoint on every request. Since ADR-016, todolist's
-equivalent gate is login's own `client_members` grant for the `todolist` client, enforced by login
-itself before it issues a token — see `knowledge/business-rules.md` Rule 1. Other hub subdomains
-that haven't migrated yet may still use this term as originally defined.
+The setting on login's `todolist` client that admits anyone on first sign-in without the owner's
+approval (ADR-019). todolist has no registration step or form of its own: "registering" means signing
+in for the first time.
+_Avoid_: Project Access (the hub's old manual grant, which no longer gates todolist)
+
+---
+
+### Demo account
+
+The one shared User a visitor can enter without signing in. Writable, and reset to its seed nightly
+(business-rules.md Rule 32).
+_Avoid_: guest, trial (nothing carries over from it to a real account)
 
 ---
 
