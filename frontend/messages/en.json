@@ -498,7 +498,7 @@
         {
           "title": "Deleting your account",
           "paragraphs": [
-            "You can delete your account in Settings. Deletion is immediate and cannot be undone. It removes your lists (including those shared with others), your templates and categories, every comment you wrote, your invitations and your Google Calendar connection. Your account at login.blonskyi.dev is shared with other apps and is not deleted by todolist. Calendar events todolist created for the deleted lists are removed right after the deletion, as far as Google allows. For two days afterwards todolist keeps only your sign-in account's identifier and the time of deletion, so that a session still open in another browser cannot recreate the account."
+            "You can delete your account in Settings. Deletion is immediate and cannot be undone. It removes your lists (including those shared with others), your templates and categories, every comment you wrote, your invitations and your Google Calendar connection. Your account at login.blonskyi.dev is shared with other apps and is not deleted by todolist. Calendar events todolist created for the deleted lists are removed right after the deletion, as far as Google allows. For up to three days afterwards todolist keeps only your sign-in account's identifier and the time of deletion, so that a session still open in another browser cannot recreate the account."
           ]
         },
         {

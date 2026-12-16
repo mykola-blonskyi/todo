@@ -416,8 +416,9 @@ and a slow Google never holds the request.
 
 Their login account is shared with other projects and is not deleted; signing in again starts an
 empty account. A session that began before the deletion, open in another tab or browser, is refused
-and cannot recreate the account: the backend keeps the login identifier and deletion time for two
-days, longer than a session lives. Afterwards the address is like any unregistered one.
+and cannot recreate the account: the backend keeps the login identifier and deletion time for up
+to three days (pruned daily after two), longer than a session lives. Afterwards the address is
+like any unregistered one.
 
 ---
 

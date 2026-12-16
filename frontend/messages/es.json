@@ -498,7 +498,7 @@
         {
           "title": "Eliminar tu cuenta",
           "paragraphs": [
-            "Puedes eliminar tu cuenta en Ajustes. La eliminación es inmediata y no se puede deshacer. Elimina tus listas (incluidas las compartidas con otras personas), tus plantillas y categorías, todos los comentarios que escribiste, tus invitaciones y tu conexión con Google Calendar. Tu cuenta en login.blonskyi.dev se comparte con otras apps y todolist no la elimina. Justo después de la eliminación, todolist elimina los eventos de Google Calendar que creó para las listas eliminadas, en la medida en que Google lo permita. Durante los dos días siguientes, todolist conserva solo el identificador de tu cuenta de inicio de sesión y la hora de la eliminación, para que una sesión abierta en otro navegador no pueda volver a crear la cuenta."
+            "Puedes eliminar tu cuenta en Ajustes. La eliminación es inmediata y no se puede deshacer. Elimina tus listas (incluidas las compartidas con otras personas), tus plantillas y categorías, todos los comentarios que escribiste, tus invitaciones y tu conexión con Google Calendar. Tu cuenta en login.blonskyi.dev se comparte con otras apps y todolist no la elimina. Justo después de la eliminación, todolist elimina los eventos de Google Calendar que creó para las listas eliminadas, en la medida en que Google lo permita. Durante un máximo de tres días, todolist conserva solo el identificador de tu cuenta de inicio de sesión y la hora de la eliminación, para que una sesión abierta en otro navegador no pueda volver a crear la cuenta."
           ]
         },
         {

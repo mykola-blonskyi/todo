@@ -316,7 +316,7 @@ Relationships:
 Responsibilities:
 - Tombstone of a deleted account (business-rules.md Rule 31). A session cookie outlives the User
   row, so a request whose session signed in before `deletedAt` is refused rather than recreating
-  the User; a later sign-in passes and starts an empty account. Pruned daily once older than two
+  the User; a later sign-in passes and starts an empty account. Pruned by a daily job once older than two
   days, which is longer than a session can live.
 
 Fields:

@@ -25,8 +25,10 @@ export function ConfirmButton({
       disabled={isPending}
       onClick={() => {
         if (window.confirm(confirmMessage)) {
-          startTransition(() => {
-            void action();
+          // Awaited, so the button stays disabled until the action settles
+          // and a failure reaches the error boundary.
+          startTransition(async () => {
+            await action();
           });
         }
       }}
