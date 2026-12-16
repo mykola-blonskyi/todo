@@ -45,30 +45,7 @@
     "reconnectButton": "Volver a conectar Google Calendar",
     "appearanceTitle": "Apariencia",
     "accountTitle": "Cuenta",
-    "signedInAs": "Sesión iniciada como {email}",
-    "privacyPolicyLink": "Política de privacidad"
-  },
-  "Privacy": {
-    "title": "Política de privacidad",
-    "lastUpdated": "Última actualización: 10 de septiembre de 2026",
-    "intro": "todolist (todo.blonskyi.dev) es una aplicación personal de listas de tareas. Esta página explica, en concreto, qué ocurre con tus datos al conectar tu Google Calendar.",
-    "accessTitle": "Qué datos usamos",
-    "accessBody": "Al conectar Google Calendar, todolist solicita permiso únicamente para crear, actualizar y eliminar los eventos de calendario concretos que crea en tu nombre (el permiso \"calendar.events\"). Nunca lee ni utiliza ningún otro evento ya existente en tu calendario, y nunca accede a ningún otro dato de Google: ni la configuración del calendario, ni otros calendarios, ni tu disponibilidad, ni tu correo, ni tus archivos.",
-    "purposeTitle": "Para qué lo usamos",
-    "purposeBody": "Conectar Google Calendar te permite enviar una copia de una lista de tareas —su título y una lista de verificación de sus tareas— a tu Google Calendar principal como un único evento de todo el día, para que su fecha límite aparezca junto a tus demás eventos. La sincronización solo ocurre cuando pulsas «Sincronizar con Google Calendar» para una lista concreta. todolist nunca lee datos de vuelta desde Google Calendar, ni sincroniza nada automáticamente.",
-    "storageTitle": "Cómo lo almacenamos",
-    "storageBody": "Tus tokens de acceso y de actualización de Google se cifran (AES-256-GCM) antes de guardarse en la propia base de datos de todolist. Nunca se transmiten ni se comparten con terceros, y nunca se usan con fines publicitarios ni de perfilado.",
-    "retentionTitle": "Cuánto tiempo lo conservamos",
-    "retentionBody": "Los tokens se conservan hasta que desconectas Google Calendar en Ajustes o eliminas tu cuenta de todolist. Al desconectarlo, todolist revoca su acceso en Google y elimina los tokens almacenados; los eventos creados por sincronizaciones anteriores permanecen en tu Google Calendar. Un evento permanece allí hasta que lo eliminas tú mismo, o hasta que la lista correspondiente se elimina en todolist, lo que elimina automáticamente el evento correspondiente.",
-    "revokeTitle": "Cómo desconectar",
-    "revokeBody": "Puedes desconectar Google Calendar en cualquier momento desde Ajustes en todolist. También puedes revocar el acceso directamente desde tu cuenta de Google, en:",
-    "sharingTitle": "Compartir con terceros",
-    "sharingBody": "todolist no vende, alquila ni comparte tus datos de usuario de Google con terceros. Se usan únicamente para ofrecer la función de sincronización con el calendario descrita arriba.",
-    "changesTitle": "Cambios en esta política",
-    "changesBody": "Esta política puede actualizarse a medida que cambie la aplicación. Cualquier cambio que afecte al tratamiento de tus datos de usuario de Google se reflejará aquí, actualizando la fecha indicada arriba.",
-    "contactTitle": "Contacto",
-    "contactBody": "Las preguntas sobre esta política, o sobre tus datos, pueden enviarse a:",
-    "backToSettings": "Volver a Ajustes"
+    "signedInAs": "Sesión iniciada como {email}"
   },
   "Error": {
     "title": "Algo ha salido mal",
@@ -227,7 +204,8 @@
     "subtitle": "Inicia sesión para acceder a tus listas",
     "signInButton": "Continuar a login.blonskyi.dev",
     "signInError": "No se pudo preparar el formulario de inicio de sesión. Inténtalo de nuevo.",
-    "retryButton": "Reintentar"
+    "retryButton": "Reintentar",
+    "consent": "Al continuar, aceptas las <terms>Condiciones de uso</terms>. Consulta cómo se tratan tus datos en la <privacy>Política de privacidad</privacy>."
   },
   "PaletteSwitcher": {
     "label": "Paleta",
@@ -374,5 +352,183 @@
     "fieldTitle": "Título",
     "fieldMeta": "Categoría y sincronización",
     "addTaskLabel": "Añadir una tarea a {list}"
+  },
+  "Home": {
+    "metaDescription": "todolist es una app gratuita de listas de tareas: listas con fecha límite, compartir por email, plantillas de listas recurrentes y sincronización opcional y unidireccional con Google Calendar.",
+    "tagline": "Listas de tareas que puedes compartir, repetir y llevar a tu calendario.",
+    "intro": "todolist es una app web gratuita y sencilla para listas de tareas. Crea una lista para lo que sea, compártela con las personas con las que planificas, deja que las listas que repites cada semana se creen solas y, si quieres, lleva la fecha límite de una lista a tu Google Calendar.",
+    "signInHeading": "Iniciar sesión",
+    "featuresHeading": "Qué hace",
+    "lists": {
+      "title": "Listas y tareas",
+      "body": "Crea listas, añade tareas, márcalas como hechas, ponle una fecha límite a una lista y organiza tus listas en tus propias categorías."
+    },
+    "sharing": {
+      "title": "Compartir por email",
+      "body": "Invita a alguien por su dirección de email. Cuando acepte, podrá marcar tareas y comentar. Solo tú editas la lista."
+    },
+    "templates": {
+      "title": "Plantillas recurrentes",
+      "body": "Guarda una lista de tareas que repites, como la compra semanal o las facturas del mes, y todolist creará una lista nueva a partir de ella según la programación."
+    },
+    "calendar": {
+      "title": "Google Calendar, si lo quieres",
+      "body": "Opcional y unidireccional. Si lo conectas, todolist pide permiso a Google para crear, cambiar y eliminar solo los eventos que crea él mismo. Cuando pulsas Sincronizar en una lista, la añade como un único evento de día completo en su fecha límite, con las tareas como lista de verificación. Nunca lee tus otros eventos."
+    },
+    "footer": "todolist es un proyecto personal gratuito de Mykola Blonskyi."
+  },
+  "Legal": {
+    "linksLabel": "Legal",
+    "lastUpdated": "Última actualización: {date}",
+    "translationNotice": "Esta traducción se ofrece por comodidad. La versión en inglés es el texto que prevalece.",
+    "readEnglish": "Leer la versión en inglés",
+    "backToApp": "Volver a todolist",
+    "terms": {
+      "title": "Condiciones de uso",
+      "description": "Las condiciones para usar todolist en todo.blonskyi.dev.",
+      "sections": [
+        {
+          "title": "Sobre estas condiciones",
+          "paragraphs": [
+            "Estas condiciones regulan tu uso de todolist en todo.blonskyi.dev, un proyecto personal gratuito gestionado por Mykola Blonskyi. Al iniciar sesión, las aceptas. Si no estás de acuerdo, no uses todolist.",
+            "La versión en inglés de estas condiciones es la que prevalece. Las traducciones se ofrecen por comodidad."
+          ]
+        },
+        {
+          "title": "Quién puede usar todolist",
+          "paragraphs": [
+            "Debes tener al menos 16 años. Inicias sesión con una cuenta en login.blonskyi.dev y eres responsable de mantener esa cuenta segura."
+          ]
+        },
+        {
+          "title": "Tu contenido",
+          "paragraphs": [
+            "Sigues siendo propietario de las listas, tareas y comentarios que creas. Permites que todolist los almacene y los muestre solo para ofrecerte la app a ti y a las personas con las que los compartes.",
+            "Cuando compartes una lista, las personas que invitas la ven, y tú eres responsable de lo que pones en ella. No guardes nada ilícito ni nada que no tengas derecho a compartir."
+          ]
+        },
+        {
+          "title": "Uso aceptable",
+          "paragraphs": [
+            "todolist tiene límites sobre cuánto puedes crear y cuántas invitaciones y solicitudes puedes enviar, para que siga disponible para todos. No intentes eludirlos, enviar invitaciones a personas que no las han pedido, acceder a datos de otras personas ni interrumpir el servicio.",
+            "Las cuentas que incumplan estas condiciones pueden ser bloqueadas. El bloqueo se aplica en login.blonskyi.dev, por lo que también bloquea las demás apps que usan ese inicio de sesión."
+          ]
+        },
+        {
+          "title": "Dejar de usarlo",
+          "paragraphs": [
+            "Puedes eliminar tu cuenta en Ajustes en cualquier momento. La eliminación es inmediata y no se puede deshacer, y también elimina las listas de las que eres propietario que están compartidas con otras personas. Para obtener antes una copia de tus datos, escribe a {email}.",
+            "El titular puede modificar todolist o cerrarlo. Siempre que sea posible, se te avisará con antelación para que puedas pedir una copia de tus datos."
+          ]
+        },
+        {
+          "title": "Se ofrece tal cual",
+          "paragraphs": [
+            "todolist es gratuito y se ofrece tal cual, sin ninguna garantía de que vaya a estar disponible, de que esté libre de errores ni de que sea adecuado para un fin concreto. No dependas de él como tu única copia de nada importante. En la medida en que la ley lo permita, el titular no se hace responsable de las pérdidas derivadas de su uso. Nada de estas condiciones limita los derechos que tienes como consumidor según la ley de tu país."
+          ]
+        },
+        {
+          "title": "Cambios y contacto",
+          "paragraphs": [
+            "Estas condiciones pueden cambiar. La fecha de arriba indica la versión más reciente. Preguntas: {email}."
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Política de privacidad",
+      "description": "Qué guarda todolist sobre ti, por qué, quién lo ve y cómo eliminarlo, incluido cómo se tratan los datos de Google Calendar.",
+      "sections": [
+        {
+          "title": "Quién es el responsable",
+          "paragraphs": [
+            "todolist (todo.blonskyi.dev) es un proyecto personal gratuito gestionado por Mykola Blonskyi, que decide cómo se usan sus datos. Contacto: {email}.",
+            "La versión en inglés de esta política es la que prevalece. Las traducciones se ofrecen por comodidad."
+          ]
+        },
+        {
+          "title": "Qué guardamos",
+          "paragraphs": [
+            "Cuenta: tu nombre, dirección de email y foto de perfil, tal como los proporciona tu inicio de sesión en login.blonskyi.dev, y el identificador de esa cuenta. Tus ajustes de idioma, modo, paleta y diseño.",
+            "Tu contenido: listas, tareas, fechas límite, categorías, plantillas de listas recurrentes y los comentarios que escribes.",
+            "Compartir: las invitaciones que envías y recibes, y si se aceptaron o rechazaron. Cuando invitas a una dirección que todavía no se ha registrado, guardamos esa dirección de email para que la invitación aparezca cuando alguien inicie sesión con ella por primera vez.",
+            "Google Calendar, solo si lo conectas: consulta la sección Google Calendar más abajo."
+          ]
+        },
+        {
+          "title": "Por qué lo guardamos",
+          "paragraphs": [
+            "Solo para ofrecer todolist: para mostrarte tus listas, compartirlas con las personas que elijas, crear listas a partir de tus plantillas y sincronizar con tu calendario cuando lo pidas.",
+            "No vendemos tus datos, no mostramos anuncios, no creamos perfiles sobre ti ni usamos tus datos para entrenar modelos de IA o de aprendizaje automático."
+          ]
+        },
+        {
+          "title": "Quién lo ve",
+          "paragraphs": [
+            "Las personas de una lista o plantilla que compartes, o a la que te invitan, ven tu nombre, tu dirección de email y tu foto, y los comentarios que escribes allí. Antes de que alguien acepte tu invitación, solo ves la dirección que escribiste.",
+            "El titular tiene acceso técnico al servidor y a su base de datos, y solo consulta los datos almacenados para mantener el servicio en funcionamiento, para hacer frente a abusos o para responder a una solicitud tuya.",
+            "La cuenta de demostración la comparten todas las personas que la abren. Todo lo que se escribe en ella es visible para otros visitantes hasta que se restablece cada noche, así que no pongas información personal en ella."
+          ]
+        },
+        {
+          "title": "Dónde se guarda y quién ayuda a gestionarlo",
+          "paragraphs": [
+            "Alojamiento: la app, su base de datos y las copias de seguridad de la base de datos están en un servidor alquilado a Hetzner Online GmbH.",
+            "Red: las solicitudes a todo.blonskyi.dev pasan por Cloudflare, que protege el sitio y trata datos técnicos como tu dirección IP.",
+            "Inicio de sesión: login.blonskyi.dev, un servicio de inicio de sesión gestionado por el mismo titular, guarda tu cuenta de inicio de sesión. Cuando inicias sesión con Google, Google trata ese inicio de sesión según su propia política de privacidad.",
+            "Google Calendar, solo si lo conectas: consulta más abajo. Ningún otro servicio recibe tus datos."
+          ]
+        },
+        {
+          "title": "Cookies",
+          "paragraphs": [
+            "todolist solo usa las cookies que necesita para funcionar: una cookie de sesión que mantiene tu sesión iniciada, cookies de seguridad de corta duración que se usan mientras inicias sesión o conectas Google Calendar, y cookies que recuerdan tu idioma, modo, paleta y diseño. No hay cookies de analítica, publicidad ni seguimiento, así que no hay banner de cookies."
+          ]
+        },
+        {
+          "title": "Cuánto tiempo lo guardamos",
+          "paragraphs": [
+            "Tu cuenta y tu contenido se guardan hasta que los eliminas o eliminas tu cuenta. Una invitación a una dirección que no se ha registrado se guarda hasta que el propietario la retira o se elimina la lista. Una invitación rechazada se guarda para que no se pueda volver a invitar a la misma persona a esa lista.",
+            "Se hace una copia de seguridad de la base de datos una vez al día y se conservan las últimas 14 copias diarias. Por lo tanto, algo que elimines puede permanecer en una copia de seguridad hasta 14 días antes de que se sobrescriba."
+          ]
+        },
+        {
+          "title": "Eliminar tu cuenta",
+          "paragraphs": [
+            "Puedes eliminar tu cuenta en Ajustes. La eliminación es inmediata y no se puede deshacer. Elimina tus listas (incluidas las compartidas con otras personas), tus plantillas y categorías, todos los comentarios que escribiste, tus invitaciones y tu conexión con Google Calendar. Tu cuenta en login.blonskyi.dev se comparte con otras apps y todolist no la elimina."
+          ]
+        },
+        {
+          "title": "Tus derechos",
+          "paragraphs": [
+            "Puedes ver y corregir tus datos en la app, y eliminarlos allí. Para obtener una copia de tus datos, escribe a {email} desde la dirección con la que inicias sesión.",
+            "Si te encuentras en la Unión Europea o en el Reino Unido, la legislación de protección de datos te da derecho a acceder a tus datos, corregirlos, que se eliminen, recibirlos en un formato portátil, limitar su tratamiento u oponerte a él, y presentar una reclamación ante tu autoridad de protección de datos. Para ejercer cualquiera de estos derechos, escribe a {email}."
+          ]
+        },
+        {
+          "title": "Google Calendar",
+          "paragraphs": [
+            "Conectar Google Calendar es opcional. Cuando lo conectas, todolist pide a Google un único permiso, el ámbito calendar.events. todolist lo usa solo para crear, actualizar y eliminar los eventos que ha creado él mismo en tu calendario principal. Nunca lee, enumera ni cambia ningún otro evento, y no accede a ningún otro dato de Google.",
+            "Cómo se usa: cuando pulsas Sincronizar en una lista que tiene fecha límite, todolist crea o actualiza un único evento de día completo en esa fecha, con el título de la lista y sus tareas como lista de verificación. Nada se sincroniza automáticamente y no se lee nada de vuelta desde tu calendario. Cuando se elimina la lista, cuando la abandonas o te quitan de ella, o cuando eliminas tu cuenta, todolist también intenta eliminar el evento correspondiente.",
+            "Cómo se almacena: los tokens de acceso y de actualización que Google da a todolist se cifran con AES-256-GCM antes de guardarse en la base de datos de todolist, junto con los identificadores de los eventos que todolist creó. Permanecen en el servidor descrito arriba.",
+            "Cómo se comparte: los datos de usuario de Google no se comparten con nadie, no se venden, no se usan para publicidad y no se usan para entrenar modelos de IA o de aprendizaje automático. Ninguna persona los lee salvo que tú nos lo pidas, sea necesario por seguridad o lo exija la ley.",
+            "Cuánto tiempo se guarda y cómo eliminarlo: los tokens se guardan hasta que desconectas Google Calendar en Ajustes o eliminas tu cuenta. Al desconectarlo se revoca el acceso de todolist en Google y se eliminan los tokens. Los eventos ya creados permanecen en tu calendario hasta que los elimines. También puedes revocar el acceso desde tu cuenta de Google en https://myaccount.google.com/permissions.",
+            "El uso que hace todolist de la información recibida de las API de Google, y su transferencia a cualquier otra app, se ajustarán a la Política de datos de usuario de los servicios de API de Google (Google API Services User Data Policy, https://developers.google.com/terms/api-services-user-data-policy), incluidos los requisitos de uso limitado (Limited Use)."
+          ]
+        },
+        {
+          "title": "Edad",
+          "paragraphs": [
+            "todolist no está dirigido a menores de 16 años. Si crees que una persona más joven tiene una cuenta, escribe a {email} y se eliminará."
+          ]
+        },
+        {
+          "title": "Cambios",
+          "paragraphs": [
+            "Esta política puede cambiar a medida que cambie la app. La fecha de arriba indica la versión más reciente."
+          ]
+        }
+      ]
+    }
   }
 }

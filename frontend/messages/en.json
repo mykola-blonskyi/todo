@@ -45,30 +45,7 @@
     "reconnectButton": "Reconnect Google Calendar",
     "appearanceTitle": "Appearance",
     "accountTitle": "Account",
-    "signedInAs": "Signed in as {email}",
-    "privacyPolicyLink": "Privacy Policy"
-  },
-  "Privacy": {
-    "title": "Privacy Policy",
-    "lastUpdated": "Last updated: September 10, 2026",
-    "intro": "todolist (todo.blonskyi.dev) is a personal to-do list app. This page explains, specifically, what happens to your data when you connect your Google Calendar.",
-    "accessTitle": "What we access",
-    "accessBody": "When you connect Google Calendar, todolist requests permission only to create, update, and delete the specific calendar events it creates on your behalf (the \"calendar.events\" scope). It never reads, lists, or otherwise uses any other event already on your calendar, and it never accesses any other Google data - not your calendar settings, other calendars, free/busy information, email, or files.",
-    "purposeTitle": "Why we access it",
-    "purposeBody": "Connecting Google Calendar lets you push a copy of a to-do list - its title and a checklist of its tasks - into your primary Google Calendar as a single all-day event, so its due date shows up alongside your other events. Sync only happens when you click \"Sync to Google Calendar\" for a specific list. todolist never reads Google Calendar data back, and never syncs anything automatically.",
-    "storageTitle": "How we store it",
-    "storageBody": "Your Google access and refresh tokens are encrypted (AES-256-GCM) before being stored in todolist's own database. They are never transmitted to, or shared with, any third party, and are never used for advertising or profiling.",
-    "retentionTitle": "How long we keep it",
-    "retentionBody": "Tokens are kept until you disconnect Google Calendar in Settings or delete your todolist account. Disconnecting revokes todolist's access at Google and deletes the stored tokens; calendar events created by earlier syncs stay in your Google Calendar. An event stays there until you remove it yourself, or until the corresponding list is deleted in todolist, which removes the matching event automatically.",
-    "revokeTitle": "How to disconnect",
-    "revokeBody": "You can disconnect Google Calendar at any time from Settings in todolist. You can also revoke access directly from your Google Account, at:",
-    "sharingTitle": "Sharing with third parties",
-    "sharingBody": "todolist does not sell, rent, or share your Google user data with any third party. It is used only to provide the Calendar sync feature described above.",
-    "changesTitle": "Changes to this policy",
-    "changesBody": "This policy may be updated as the app changes. Any change affecting how Google user data is handled will be reflected here, with the date above updated accordingly.",
-    "contactTitle": "Contact",
-    "contactBody": "Questions about this policy, or about your data, can be sent to:",
-    "backToSettings": "Back to Settings"
+    "signedInAs": "Signed in as {email}"
   },
   "Error": {
     "title": "Something went wrong",
@@ -227,7 +204,8 @@
     "subtitle": "Sign in to access your lists",
     "signInButton": "Continue to login.blonskyi.dev",
     "signInError": "Couldn't prepare the sign-in form. Please try again.",
-    "retryButton": "Try again"
+    "retryButton": "Try again",
+    "consent": "By continuing you accept the <terms>Terms of Use</terms>. See how your data is handled in the <privacy>Privacy Policy</privacy>."
   },
   "PaletteSwitcher": {
     "label": "Palette",
@@ -374,5 +352,183 @@
     "fieldTitle": "Title",
     "fieldMeta": "Category & sync",
     "addTaskLabel": "Add a task to {list}"
+  },
+  "Home": {
+    "metaDescription": "todolist is a free to-do list app: lists with due dates, sharing by email, recurring list templates and optional one-way Google Calendar sync.",
+    "tagline": "To-do lists you can share, repeat and put in your calendar.",
+    "intro": "todolist is a free, simple web app for to-do lists. Make a list for anything, share it with the people you plan with, let the lists you repeat every week create themselves, and put a list's due date in your Google Calendar if you want to.",
+    "signInHeading": "Sign in",
+    "featuresHeading": "What it does",
+    "lists": {
+      "title": "Lists and tasks",
+      "body": "Make lists, add tasks, tick them off, give a list a due date and sort your lists into your own categories."
+    },
+    "sharing": {
+      "title": "Sharing by email",
+      "body": "Invite someone by their email address. Once they accept, they can tick off tasks and comment. Only you edit the list."
+    },
+    "templates": {
+      "title": "Recurring templates",
+      "body": "Save a checklist you repeat, like weekly groceries or monthly bills, and todolist creates a fresh list from it on schedule."
+    },
+    "calendar": {
+      "title": "Google Calendar, if you want it",
+      "body": "Optional and one-way. If you connect it, todolist asks Google for permission to create, change and delete only the events it makes. When you press Sync on a list, it adds the list as one all-day event on its due date, with the tasks as a checklist. It never reads your other events."
+    },
+    "footer": "todolist is a free personal project by Mykola Blonskyi."
+  },
+  "Legal": {
+    "linksLabel": "Legal",
+    "lastUpdated": "Last updated {date}",
+    "translationNotice": "This translation is provided for convenience. The English version is the authoritative text.",
+    "readEnglish": "Read the English version",
+    "backToApp": "Back to todolist",
+    "terms": {
+      "title": "Terms of Use",
+      "description": "The terms for using todolist at todo.blonskyi.dev.",
+      "sections": [
+        {
+          "title": "About these terms",
+          "paragraphs": [
+            "These terms cover your use of todolist at todo.blonskyi.dev, a free personal project run by Mykola Blonskyi. By signing in you accept them. If you do not agree, do not use todolist.",
+            "The English version of these terms is the authoritative one. Translations are provided for convenience."
+          ]
+        },
+        {
+          "title": "Who can use todolist",
+          "paragraphs": [
+            "You must be at least 16 years old. You sign in with an account at login.blonskyi.dev, and you are responsible for keeping that account secure."
+          ]
+        },
+        {
+          "title": "Your content",
+          "paragraphs": [
+            "You keep ownership of the lists, tasks and comments you create. You allow todolist to store and show them only to provide the app to you and to the people you share them with.",
+            "When you share a list, the people you invite see it, and you are responsible for what you put in it. Do not store anything unlawful, or anything you have no right to share."
+          ]
+        },
+        {
+          "title": "Acceptable use",
+          "paragraphs": [
+            "todolist has limits on how much you can create and how many invitations and requests you can send, so it stays available to everyone. Do not try to get around them, send invitations to people who did not ask for them, access other people's data, or disrupt the service.",
+            "Accounts that break these terms may be blocked. Blocking happens at login.blonskyi.dev, so it also blocks the other apps that use that sign-in."
+          ]
+        },
+        {
+          "title": "Ending your use",
+          "paragraphs": [
+            "You can delete your account in Settings at any time. Deletion is immediate and cannot be undone, and it also removes the lists you own that are shared with other people. To get a copy of your data first, email {email}.",
+            "The operator may change todolist or shut it down. Where possible, you will be told in advance so you can ask for a copy of your data."
+          ]
+        },
+        {
+          "title": "Provided as is",
+          "paragraphs": [
+            "todolist is free and provided as is, without any warranty that it will be available, free of errors or suitable for a particular purpose. Do not rely on it as your only copy of anything important. To the extent the law allows, the operator is not liable for losses arising from its use. Nothing in these terms limits rights you have as a consumer under the law of your country."
+          ]
+        },
+        {
+          "title": "Changes and contact",
+          "paragraphs": [
+            "These terms may change. The date above shows the latest version. Questions: {email}."
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "description": "What todolist stores about you, why, who sees it, and how to get it deleted, including how Google Calendar data is handled.",
+      "sections": [
+        {
+          "title": "Who is responsible",
+          "paragraphs": [
+            "todolist (todo.blonskyi.dev) is a free personal project run by Mykola Blonskyi, who decides how its data is used. Contact: {email}.",
+            "The English version of this policy is the authoritative one. Translations are provided for convenience."
+          ]
+        },
+        {
+          "title": "What we store",
+          "paragraphs": [
+            "Account: your name, email address and profile picture, as given by your sign-in at login.blonskyi.dev, and that account's identifier. Your language, theme, palette and layout settings.",
+            "Your content: lists, tasks, due dates, categories, recurring list templates, and the comments you write.",
+            "Sharing: the invitations you send and receive, and whether they were accepted or declined. When you invite an address that has not signed up yet, we store that email address so the invitation can appear when someone first signs in with it.",
+            "Google Calendar, only if you connect it: see the Google Calendar section below."
+          ]
+        },
+        {
+          "title": "Why we store it",
+          "paragraphs": [
+            "Only to provide todolist: to show you your lists, to share them with the people you choose, to create lists from your templates, and to sync to your calendar when you ask.",
+            "We do not sell your data, show ads, build profiles of you, or use your data to train AI or machine learning models."
+          ]
+        },
+        {
+          "title": "Who sees it",
+          "paragraphs": [
+            "The people on a list or template you share, or that you are invited to, see your name, email address and picture, and the comments you write there. Before someone accepts your invitation, you see only the address you typed.",
+            "The operator has technical access to the server and its database, and looks at stored data only to keep the service running, to deal with abuse, or to answer a request from you.",
+            "The demo account is shared by everyone who opens it. Anything typed into it is visible to other visitors until it is reset every night, so do not put personal information there."
+          ]
+        },
+        {
+          "title": "Where it is kept, and who helps run it",
+          "paragraphs": [
+            "Hosting: the app, its database and the database backups are on a server rented from Hetzner Online GmbH.",
+            "Network: requests to todo.blonskyi.dev pass through Cloudflare, which protects the site and handles technical data such as your IP address.",
+            "Sign-in: login.blonskyi.dev, a sign-in service run by the same operator, holds your sign-in account. When you sign in with Google, Google processes that sign-in under its own privacy policy.",
+            "Google Calendar, only if you connect it: see below. No other service receives your data."
+          ]
+        },
+        {
+          "title": "Cookies",
+          "paragraphs": [
+            "todolist sets only cookies it needs to work: a session cookie that keeps you signed in, short-lived security cookies used while you sign in or connect Google Calendar, and cookies that remember your language, theme, palette and layout. There are no analytics, advertising or tracking cookies, so there is no cookie banner."
+          ]
+        },
+        {
+          "title": "How long we keep it",
+          "paragraphs": [
+            "Your account and content are kept until you delete them or delete your account. An invitation to an address that has not signed up is kept until the owner removes it or the list is deleted. A declined invitation is kept so the same person cannot be invited to that list again.",
+            "The database is backed up once a day, and the last 14 daily backups are kept. Something you delete can therefore remain in a backup for up to 14 days before it is overwritten."
+          ]
+        },
+        {
+          "title": "Deleting your account",
+          "paragraphs": [
+            "You can delete your account in Settings. Deletion is immediate and cannot be undone. It removes your lists (including those shared with others), your templates and categories, every comment you wrote, your invitations and your Google Calendar connection. Your account at login.blonskyi.dev is shared with other apps and is not deleted by todolist."
+          ]
+        },
+        {
+          "title": "Your rights",
+          "paragraphs": [
+            "You can see and correct your data in the app, and delete it there. To get a copy of your data, email {email} from the address you sign in with.",
+            "If you are in the European Union or the United Kingdom, data protection law gives you the right to access your data, correct it, have it deleted, receive it in a portable format, restrict or object to its processing, and complain to your data protection authority. To use any of these rights, email {email}."
+          ]
+        },
+        {
+          "title": "Google Calendar",
+          "paragraphs": [
+            "Connecting Google Calendar is optional. When you connect it, todolist asks Google for one permission, the calendar.events scope. todolist uses it only to create, update and delete the events it created itself in your primary calendar. It never reads, lists or changes any other event, and it does not access any other Google data.",
+            "How it is used: when you press Sync on a list that has a due date, todolist creates or updates one all-day event on that date, containing the list's title and its tasks as a checklist. Nothing syncs automatically, and nothing is read back from your calendar. When the list is deleted, when you leave it or are removed from it, or when you delete your account, todolist also tries to delete the matching event.",
+            "How it is stored: the access and refresh tokens Google gives todolist are encrypted with AES-256-GCM before they are saved in todolist's database, together with the identifiers of the events todolist created. They stay on the server described above.",
+            "How it is shared: Google user data is not shared with anyone, not sold, not used for advertising, and not used to train AI or machine learning models. No person reads it unless you ask us to, it is needed for security, or the law requires it.",
+            "How long it is kept, and how to remove it: the tokens are kept until you disconnect Google Calendar in Settings or delete your account. Disconnecting revokes todolist's access at Google and deletes the tokens. Events already created stay in your calendar until you remove them. You can also revoke access from your Google Account at https://myaccount.google.com/permissions.",
+            "todolist's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy (https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements."
+          ]
+        },
+        {
+          "title": "Age",
+          "paragraphs": [
+            "todolist is not for anyone under 16. If you believe a younger person has an account, email {email} and it will be deleted."
+          ]
+        },
+        {
+          "title": "Changes",
+          "paragraphs": [
+            "This policy may change as the app changes. The date above shows the latest version."
+          ]
+        }
+      ]
+    }
   }
 }
