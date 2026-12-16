@@ -66,7 +66,8 @@ pnpm --filter frontend dev         # Next.js on http://localhost:3000
 All three servers run at once, so the backend needs a port of its own: Next.js holds 3000 and
 `login` holds 4000. Give `PORT` in `backend/.env` a free one and point `BACKEND_URL` in
 `frontend/.env` at the same value. `backend/.env.example` ships `PORT=4000`, which collides with
-`login`.
+`login`. Set `BACKEND_SECRET` in both files to the same value (`openssl rand -base64 32`): the
+backend refuses every GraphQL request without it.
 
 ### Local `login` instance
 
