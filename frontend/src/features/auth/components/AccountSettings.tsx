@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { cn } from '@shared/lib/utils';
-import { Link } from '@shared/lib/i18n/navigation';
+import { LegalLinks } from '@features/public-pages/LegalLinks';
 import { LoginSignOutButton } from './LoginSignOutButton';
 
 interface AccountSettingsProps {
@@ -29,12 +29,7 @@ export function AccountSettings({
         <div className="truncate text-muted-foreground">
           {t('signedInAs', { email })}
         </div>
-        <Link
-          href="/privacy"
-          className="text-xs text-muted-foreground underline underline-offset-4"
-        >
-          {t('privacyPolicyLink')}
-        </Link>
+        <LegalLinks className="mt-1 text-xs" />
       </div>
       <LoginSignOutButton locale={locale} />
     </div>

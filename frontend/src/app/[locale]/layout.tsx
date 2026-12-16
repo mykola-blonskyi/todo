@@ -11,7 +11,7 @@ import {
   Nunito,
 } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
-import { getMessages } from 'next-intl/server';
+import { getMessages, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { ThemeProvider } from '@/shared/ui/theme-provider';
 import { QueryProvider } from '@/shared/ui/query-provider';
@@ -77,10 +77,13 @@ const fontVariables = [
   .map((font) => font.variable)
   .join(' ');
 
-export const metadata: Metadata = {
-  title: 'todolist',
-  description: 'Advanced TODO list at todo.blonskyi.dev',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('Home');
+  return {
+    title: { default: 'todolist', template: '%s · todolist' },
+    description: t('metaDescription'),
+  };
+}
 
 export async function generateViewport(): Promise<Viewport> {
   return { themeColor: viewportThemeColor(await getAppearance()) };
