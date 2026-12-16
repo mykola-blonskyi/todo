@@ -75,6 +75,9 @@ vi.mock('@/features/google-calendar/actions', () => ({
 vi.mock('@/features/auth/components/LoginSignOutButton', () => ({
   LoginSignOutButton: () => <button type="button">Sign out</button>,
 }));
+vi.mock('@/features/auth/components/DeleteAccount', () => ({
+  DeleteAccount: () => <button type="button">Delete account</button>,
+}));
 vi.mock('@/features/auth/actions', () => ({ signOutAction: vi.fn() }));
 vi.mock('next-auth/react', () => ({
   getCsrfToken: () => Promise.resolve('csrf'),

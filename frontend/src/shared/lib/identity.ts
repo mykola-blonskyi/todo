@@ -11,6 +11,7 @@ export interface Identity {
   email: string;
   name?: string;
   image?: string;
+  signedInAt?: number;
 }
 
 const AUTH_SECRET = process.env.AUTH_SECRET!;
@@ -40,6 +41,8 @@ export async function identityFromRequestLike(
     email: token.email,
     name: typeof token.name === 'string' ? token.name : undefined,
     image: typeof token.picture === 'string' ? token.picture : undefined,
+    signedInAt:
+      typeof token.signedInAt === 'number' ? token.signedInAt : undefined,
   };
 }
 

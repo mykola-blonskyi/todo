@@ -1,18 +1,20 @@
 'use server';
 
-import { cookies } from 'next/headers';
-import { clearAppearanceCookies } from '@features/preferences/server';
-import { LOCALE_COOKIE } from '@shared/lib/i18n/config';
-import { signOut } from './lib/auth';
+import { graphqlFetch } from '@shared/lib/graphql-client';
+import { endSession } from './lib/end-session';
 
+// Absolute URLs: signOut()'s own host detection resolves to the container's
+// internal bind address behind Coolify/Traefik, the same gotcha proxy.ts
+// documents for request.url.
 export async function signOutAction(locale: string) {
-  // signOut redirects by throwing; nothing after it runs.
-  await clearAppearanceCookies();
-  // Owned by next-intl, not the preferences feature, so it's cleared here
-  // rather than folded into clearAppearanceCookies.
-  (await cookies()).delete({ name: LOCALE_COOKIE, path: '/' });
-  // Absolute URL: signOut()'s own host detection resolves to the container's
-  // internal bind address behind Coolify/Traefik, the same gotcha proxy.ts
-  // documents for request.url.
-  await signOut({ redirectTo: `${process.env.APP_URL}/${locale}/login` });
+  await endSession(`${process.env.APP_URL}/${locale}/login`);
+}
+
+// Rule 31. The backend deletes everything the caller owns; this session then
+// ends like a sign-out, on the public home's confirmation.
+export async function deleteAccountAction(locale: string) {
+  await graphqlFetch<{ deleteAccount: boolean }>(
+    `mutation DeleteAccount { deleteAccount }`,
+  );
+  await endSession(`${process.env.APP_URL}/${locale}?accountDeleted=1`);
 }

@@ -3,19 +3,19 @@
 import { useTransition } from 'react';
 import { Button } from '@/shared/ui/components/button';
 
-interface DeleteListButtonProps {
+interface ConfirmButtonProps {
   action: () => Promise<void>;
   label: string;
   confirmMessage: string;
 }
 
-// The only piece of this page that needs client JS - a native confirm()
-// before an irreversible delete. Everything else stays a Server Component.
-export function DeleteListButton({
+// A native confirm() before an irreversible action - the only client JS the
+// pages using it need. Everything else stays a Server Component.
+export function ConfirmButton({
   action,
   label,
   confirmMessage,
-}: DeleteListButtonProps) {
+}: ConfirmButtonProps) {
   const [isPending, startTransition] = useTransition();
 
   return (
