@@ -1,4 +1,4 @@
-import type { Collaborator } from '@features/list-sharing';
+import type { Collaborator, Invitation } from '@features/list-sharing';
 
 export type RecurrenceType = 'daily' | 'weekly' | 'monthly' | 'everyNDays';
 export type TemplateStatus = 'active' | 'paused';
@@ -16,4 +16,5 @@ export interface ListTemplate {
   timezone: string;
   status: TemplateStatus;
   collaborators: Collaborator[];
+  invitations: Invitation[];
 }

@@ -2,11 +2,10 @@ import { validateEnv } from './env';
 
 const valid = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
-  HUB_URL: 'https://hub.example.test',
-  PROJECT_SLUG: 'todo',
   GOOGLE_CLIENT_ID: 'client-id',
   GOOGLE_CLIENT_SECRET: 'client-secret',
   TOKEN_ENCRYPTION_KEY: 'y6pTgWQY7Sl4qAIAYKKubuJjYOXMxr0yfPWWBHNCsRQ=',
+  BACKEND_SECRET: 'e2e-dummy-backend-secret-not-a-real-one-0001',
 };
 
 describe('validateEnv', () => {
@@ -30,10 +29,32 @@ describe('validateEnv', () => {
     ).toThrow('32 bytes');
   });
 
-  it('rejects a HUB_URL that is not a URL', () => {
+  it('rejects a BACKEND_SECRET shorter than 32 characters', () => {
     expect(() =>
-      validateEnv({ ...valid, HUB_URL: 'hub.example.test' }),
-    ).toThrow('HUB_URL');
+      validateEnv({ ...valid, BACKEND_SECRET: 'too-short' }),
+    ).toThrow('BACKEND_SECRET');
+  });
+
+  // Sharing no longer asks the hub anything (ADR-019).
+  it('does not require HUB_URL or PROJECT_SLUG', () => {
+    expect(valid).not.toHaveProperty('HUB_URL');
+    expect(valid).not.toHaveProperty('PROJECT_SLUG');
+    expect(() => validateEnv(valid)).not.toThrow();
+  });
+
+  it('accepts GOOGLE_CALENDAR_VERIFIED as true or false', () => {
+    expect(() =>
+      validateEnv({ ...valid, GOOGLE_CALENDAR_VERIFIED: 'true' }),
+    ).not.toThrow();
+    expect(() =>
+      validateEnv({ ...valid, GOOGLE_CALENDAR_VERIFIED: 'false' }),
+    ).not.toThrow();
+  });
+
+  it('rejects a GOOGLE_CALENDAR_VERIFIED that is not true or false', () => {
+    expect(() =>
+      validateEnv({ ...valid, GOOGLE_CALENDAR_VERIFIED: 'yes' }),
+    ).toThrow('GOOGLE_CALENDAR_VERIFIED');
   });
 
   it('leaves variables it does not own alone', () => {

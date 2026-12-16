@@ -100,4 +100,25 @@ describe('GET /api/google/calendar/callback', () => {
     const location = new URL(response.headers.get('location')!);
     expect(location.searchParams.get('googleCalendar')).toBe('error');
   });
+
+  it('redirects to settings without an error when the User is not allowed to connect (Rule 33)', async () => {
+    vi.mocked(getIdentity).mockResolvedValue({
+      userId: 'login-user-1',
+      email: 'a@example.com',
+    });
+    vi.mocked(graphqlFetch)
+      .mockRejectedValueOnce(new Error('Google Calendar is not available yet'))
+      .mockResolvedValueOnce({ me: { googleCalendarAvailable: false } });
+
+    const response = await GET(
+      callbackRequest('?code=auth-code&state=xyz', 'google_oauth_state=xyz'),
+    );
+
+    expect(response.headers.get('location')).toBe(
+      'https://todo.blonskyi.dev/en/settings',
+    );
+    expect(response.headers.get('set-cookie')).toContain(
+      'google_oauth_state=;',
+    );
+  });
 });

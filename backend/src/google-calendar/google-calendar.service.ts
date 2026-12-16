@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
+import { GoogleCalendarConnection } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { decryptToken, encryptToken } from './token-encryption';
 import { GoogleGrantRevokedError } from './google-calendar.errors';
@@ -24,6 +30,10 @@ export class GoogleCalendarService {
   constructor(private readonly prisma: PrismaService) {}
 
   async connect(userId: string, code: string, redirectUri: string) {
+    if (!(await this.canConnect(userId))) {
+      throw new ForbiddenException('Google Calendar is not available yet');
+    }
+
     const tokens = await this.exchangeCode(code, redirectUri);
 
     const existing = await this.prisma.googleCalendarConnection.findUnique({
@@ -70,17 +80,34 @@ export class GoogleCalendarService {
       return true;
     }
 
+    await this.revoke(connection);
+    await this.prisma.googleCalendarConnection.delete({ where: { userId } });
+    return true;
+  }
+
+  // Best-effort: logs a refusal instead of throwing, since the caller drops
+  // the tokens either way (Rules 27 and 31).
+  async revoke(connection: GoogleCalendarConnection): Promise<void> {
     try {
       await this.revokeRefreshToken(decryptToken(connection.refreshToken));
     } catch (error) {
       this.logger.error(
-        `Failed to revoke the Google Calendar grant for user ${userId} - deleting the local tokens anyway`,
+        `Failed to revoke the Google Calendar grant for user ${connection.userId} - deleting the local tokens anyway`,
         error instanceof Error ? error.stack : error,
       );
     }
+  }
 
-    await this.prisma.googleCalendarConnection.delete({ where: { userId } });
-    return true;
+  // For account deletion (Rule 31), which works from a copy of the row
+  // because the row itself is already gone: nothing is stored back.
+  async accessTokenFrom(connection: GoogleCalendarConnection): Promise<string> {
+    if (connection.expiresAt.getTime() > Date.now() + EXPIRY_SKEW_MS) {
+      return decryptToken(connection.accessToken);
+    }
+    const refreshed = await this.refreshAccessToken(
+      decryptToken(connection.refreshToken),
+    );
+    return refreshed.access_token;
   }
 
   async isConnected(userId: string): Promise<boolean> {
@@ -88,6 +115,16 @@ export class GoogleCalendarService {
       where: { userId },
     });
     return connection !== null;
+  }
+
+  // Until Google verifies the project only existing connections may
+  // reconnect (Rule 33); read at call time so tests can flip it.
+  async canConnect(userId: string): Promise<boolean> {
+    return this.isVerified() || (await this.isConnected(userId));
+  }
+
+  isVerified(): boolean {
+    return process.env.GOOGLE_CALENDAR_VERIFIED === 'true';
   }
 
   // True once we've seen Google refuse the stored grant. The row is kept
@@ -214,12 +251,13 @@ export class GoogleCalendarService {
     });
 
     if (!res.ok) {
-      // Google's OAuth errors all arrive as the same 400; only the body's
-      // `error` field separates "the User revoked us" (invalid_grant) from
-      // a transient or configuration failure, and the two want opposite
-      // handling - see Rule 29.
+      // Only the body's `error` field separates a grant that is gone from a
+      // transient or configuration failure, and the two want opposite
+      // handling (Rule 29): invalid_grant is a revoke, unauthorized_client a
+      // token issued to our previous OAuth client, while invalid_client means
+      // our own id or secret is wrong and must not flag every User.
       const reason = await errorCode(res);
-      if (reason === 'invalid_grant') {
+      if (reason === 'invalid_grant' || reason === 'unauthorized_client') {
         throw new GoogleGrantRevokedError(reason);
       }
       throw new BadRequestException(

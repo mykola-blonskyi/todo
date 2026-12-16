@@ -3,14 +3,12 @@
 See [domain-model.md](domain-model.md) for entity definitions and [glossary.md](glossary.md) for
 terminology.
 
-## Rule 1 — login's own access grant gates everything, before any List-level rule applies
+## Rule 1 — Anyone login admits can use todolist
 
-A User must be `approved` on login and hold a `client_members` grant for the `todolist` client (or
-be login's owner) to reach todo.blonskyi.dev at all — enforced by login itself before it ever issues
-a token to todolist's Auth.js client (ADR-016). Previously this was the hub's own `project_access`
-grant, checked via a separate `/api/auth/validate` call on every request; that call no longer
-exists — a valid todolist session already implies the grant, since login would not have issued the
-token otherwise. No rule below is ever reached by a User who fails this check.
+The `todolist` client at login is open-registration (ADR-019): a first sign-in by anyone who is not
+`blocked` records their `client_members` grant, with no owner approval. login still decides before it
+issues a token, so a valid todolist session already implies the grant. A `blocked` User is refused
+here and at every other client.
 
 ---
 
@@ -29,21 +27,17 @@ List to a third party.
 
 ---
 
-## Rule 4 — Share targets must already have hub project access
+## Rule 4 — Invitations go to an exact email address
 
-A List may only be shared with a User who already has access to the `todo` project on the hub,
-checked against the hub's `project-members` search endpoint at invite time (ADR-009 in
-[docs/decisions.md](../docs/decisions.md)). Sharing with an arbitrary email address is not
-supported — someone who can't reach todo.blonskyi.dev at all can't act on a shared List anyway.
+An Owner invites by typing a full email address. There is no search and no directory of Users. The
+address does not have to be registered: the invitation waits, and appears when someone signs in with
+that address. todolist sends no email about it (Rule 7).
 
-The check runs inside `inviteToList` and `addTemplateCollaborator`, not only inside
-`searchShareCandidates`: the search is a separate query a caller is free to skip, and for a while
-nothing tied an invite to a prior search, so any owner could mint a User row for a stranger's email.
-The candidate the caller sends names a person; the hub's own record is what gets stored.
+The Owner gets the same response and sees the same pending entry, the address alone, whether or not
+the address is registered. Name and image appear only after the invitee accepts.
 
-Both mutations therefore need the caller's live `.blonskyi.dev` hub session, exactly as the search
-does. ADR-016 moved sign-in to login.blonskyi.dev, which does not itself issue that session, so this
-is the one place todolist still depends on the hub — see `docs/TODO.md`.
+Once declined, that person cannot be invited to the same List or ListTemplate again, and the Owner
+cannot clear the refusal by removing the entry. An Owner may not invite their own address.
 
 ---
 
@@ -110,12 +104,11 @@ done/not-done state) or gets removed via Rule 10's List-deletion/collaborator-re
 
 ---
 
-## Rule 11 — Hub-level access revocation is not specially handled
+## Rule 11 — Being blocked at login is not specially handled
 
-If the hub revokes a User's `project_access` to todolist independently of any List activity, no
-cascade or cleanup runs in todolist. The User is simply locked out at Rule 1 on their next request.
-Their ownership, ListShares, Comments, and CalendarSync rows remain exactly as they were — inert,
-not actively harmful, and out of scope to reconcile automatically.
+If login blocks a User, no cleanup runs in todolist. They are locked out when their session ends, and
+their Lists, ListShares, Comments and CalendarSync rows stay as they were. Deleting an account is a
+different thing: see Rule 31.
 
 ---
 
@@ -137,13 +130,14 @@ Nothing carries over from the previous Occurrence's List — unfinished Tasks ar
 
 ---
 
-## Rule 14 — Default Collaborators are auto-shared as accepted, every Occurrence
+## Rule 14 — A template collaborator accepts once, then every Occurrence is shared with them
 
-Every User in a ListTemplate's TemplateCollaborator set gets an `accepted` ListShare created
-automatically on each newly-spawned List — no `pending` state, no invite to accept, since they
-already agreed to be on this recurring series once (when added to the template). Adding or removing
-someone from the template's TemplateCollaborator set only affects future Occurrences, never Lists
-already spawned.
+Adding someone to a ListTemplate creates a `pending` TemplateCollaborator, invited under the same
+terms as Rule 4. Only they may accept or decline it. Each Occurrence spawned after they accept gives
+them an `accepted` ListShare with nothing further to confirm. A `pending` or `declined`
+TemplateCollaborator gets nothing. Collaborators added before ADR-019 count as accepted.
+
+Adding or removing someone only affects future Occurrences, never Lists already spawned.
 
 ---
 
@@ -277,9 +271,9 @@ field-meaning changes.
 `GoogleCalendarConnection.accessToken`/`refreshToken` are never stored in plaintext (ADR-004). Each
 value is encrypted individually with AES-256-GCM, a fresh random IV per encryption, keyed by the
 `TOKEN_ENCRYPTION_KEY` env var (32 raw bytes, base64-encoded). The key is generated per environment
-(dev/prod each get their own) and is never derived from or shared with the hub's own secrets — only
-`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are reused from the hub (ADR-004); the encryption key is
-todolist's own.
+(dev/prod each get their own) and is never derived from or shared with the hub's own secrets.
+`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` belong to todolist's own Google Cloud project (ADR-019,
+which superseded ADR-004's reuse of the hub's client).
 
 Google only re-issues a `refresh_token` when the consent screen is forced (`prompt=consent`, which
 the connect flow always sets) — a reconnect that omits one from Google's response keeps the
@@ -354,6 +348,9 @@ todolist notices this **lazily** — only when it next tries to use the grant, b
 Google in the background. Two calls can notice it:
 
 - a token refresh Google answers with `invalid_grant`
+- a token refresh Google answers with `unauthorized_client`, which is what Google returns when the
+  refresh token was issued to a different OAuth client. Every connection made before todolist moved
+  to its own Google Cloud project (ADR-019) ends this way, and only a reconnect fixes it
 - a Calendar API call Google answers with `401`, which matters because the stored access token
   stays usable for up to an hour after the revoke and no refresh is attempted in that window
 
@@ -369,9 +366,93 @@ Two Google responses that look identical are deliberately **not** treated as a r
 
 - `invalid_grant` from the initial code exchange, which means a stale or already-used authorization
   code — "start the flow again", not "the grant is gone"
-- any other token-endpoint failure (`invalid_client`, a 5xx, a network error), which says nothing
-  about whether the User still trusts us
+- any other token-endpoint failure (`invalid_client`, `deleted_client`, a 5xx, a network error),
+  which says nothing about whether the User still trusts us. `invalid_client` and `deleted_client`
+  mean our own client id or secret is wrong, and flagging on them would mark every User at once for
+  a mistake only a configuration fix can repair
 
 Everything Rule 27 says about the User's data still holds: a stale connection is flagged, never
 cleaned up behind their back, and the Calendar events already synced stay in their calendar
 whichever way the connection ends.
+
+---
+
+## Rule 30 — The same limits apply to everyone
+
+| What | Limit |
+| --- | --- |
+| List, Task, ListTemplate and Category title | 200 characters |
+| Comment | 2000 characters |
+| Tasks per List, and checklist entries per ListTemplate | 500 |
+| Lists owned per User, archived ones not counted | 200 |
+| ListTemplates owned per User | 50 |
+| Invitations sent per User | 20 per rolling 24 hours |
+| Requests per User | 300 per minute |
+
+Archived Lists (Rule 28) do not count, so a ListTemplate whose Lists get finished never fills the cap
+by itself. Unfinished ones are never archived and do count. Restoring an archived List always works.
+
+A limit stops new content. Content that already exceeds one stays readable, editable down and
+deletable. A ListTemplate whose owner is at the List limit spawns nothing until there is room, and
+does not stop other templates from spawning.
+
+---
+
+## Rule 31 — Deleting an account removes everything the User owns, immediately
+
+A User may delete their account in Settings. It cannot be undone. It removes their Lists (including
+those shared with others), ListTemplates, Categories, every Comment they wrote anywhere, their
+ListShares, and their GoogleCalendarConnection after revoking it at Google. Before confirming, they
+are told how many Lists other people will lose.
+
+The count is of Lists they own that someone has accepted; a List whose invitations are all still
+pending is not counted. Invitation stubs (Rule 4) left with no invitation go too.
+
+All rows go in one transaction, so a failure leaves everything. Calendar events are cleaned up as in
+Rule 10, best-effort, right after the rows go and outside the request, from a copy taken inside the
+transaction: the events of the deleted Lists for every User who synced them, the User's own events
+on other people's Lists, then their grant is revoked. A Google failure never blocks the deletion,
+and a slow Google never holds the request.
+
+Their login account is shared with other projects and is not deleted; signing in again starts an
+empty account. A session that began before the deletion, open in another tab or browser, is refused
+and cannot recreate the account: the backend keeps the login identifier and deletion time for up
+to three days (pruned daily after two), longer than a session lives. Afterwards the address is
+like any unregistered one.
+
+---
+
+## Rule 32 — The demo account is shared and temporary
+
+Anyone can enter the demo account without signing in to login. Its content is writable and returns
+to its seed every night at 03:00 UTC. It cannot invite or be invited, connect or sync Google
+Calendar, or delete the account. The backend enforces this, not only the UI.
+
+- The demo is off unless `DEMO_ENABLED=true` is set on both apps. Turning it off ends open demo
+  sessions on their next request.
+- Only the server names the demo identity: Auth.js's `demo` provider reads nothing from the request,
+  and the backend fixes the demo's email itself. No other identity may carry the demo's address, so
+  no real sign-in can claim or resolve to the demo row.
+- Every `.invalid` address is refused as not valid when invited, the demo's among them, so an
+  invitation to it leads nowhere and answers like any other `.invalid` address (Rule 4).
+- The reset replaces everything the demo owns (Lists, templates, categories, preferences) with the
+  same English sample content in one transaction. It never touches another User's rows.
+- The demo is one User, so its visitors share Rule 30's 300 requests a minute. One visitor can use
+  that budget up for everyone for a minute at a time. That is accepted: anyone can already empty
+  the demo, and the nightly reset repairs both.
+
+---
+
+## Rule 33 — New Calendar connections wait for Google's verification
+
+Until Google verifies todolist's use of Calendar, only a User who already has a
+GoogleCalendarConnection may connect or reconnect. Everyone else is told it is not available yet.
+
+The backend enforces this in the connect mutation, before anything is sent to Google, and answers
+`googleCalendarAvailable` on the User so the frontend never decides it alone. The
+`GOOGLE_CALENDAR_VERIFIED` setting opens Calendar to everyone; it is off by default and is switched
+on only once Google has approved the scope (docs/google-verification.md).
+
+Disconnecting deletes the GoogleCalendarConnection (Rule 27), so a User who disconnects while the
+gate is closed cannot connect again until it opens, and the Disconnect confirmation says so. A User
+whose connection needs a reconnect (Rule 29) still has the row and may reconnect.

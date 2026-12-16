@@ -29,6 +29,7 @@ export default async function ListDetailPage({ params }: ListDetailPageProps) {
             comments { id body createdAt author { id email name } }
           }
           collaborators { id email name image }
+          invitations { userId email status }
           templateId
           createdAt
           comments { id body createdAt author { id email name } }

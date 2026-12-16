@@ -10,6 +10,14 @@ import { CalendarSyncService } from '../google-calendar/calendar-sync.service';
 import { ListShareStatus } from '@prisma/client';
 import { BulkDeleteResult } from '../graphql/bulk-delete-result.model';
 import { bulkDelete } from '../graphql/bulk-delete';
+import { INVITATION_STATUSES, toInvitation } from '../list-shares/invitation';
+import { Invitation } from '../list-shares/invitation.model';
+import {
+  LIMITS,
+  LimitReachedException,
+  lockRow,
+  requireMaxLength,
+} from '../limits';
 
 const STALE_AFTER_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,8 +33,19 @@ export class ListsService {
   ) {}
 
   createList(ownerId: string, title: string) {
-    return this.prisma.list.create({
-      data: { ownerId, title: this.requireTitle(title) },
+    const trimmed = this.requireTitle(title);
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'users', ownerId);
+      const owned = await tx.list.count({
+        where: { ownerId, archivedAt: null },
+      });
+      if (owned >= LIMITS.listsPerUser) {
+        throw new LimitReachedException(
+          'listsPerUser',
+          `You can own at most ${LIMITS.listsPerUser} lists`,
+        );
+      }
+      return tx.list.create({ data: { ownerId, title: trimmed } });
     });
   }
 
@@ -199,12 +218,32 @@ export class ListsService {
     return byListId;
   }
 
+  // For the invitationsByListId DataLoader - what the Owner sees of everyone
+  // who has not accepted (Rule 4).
+  async invitationsByListIds(listIds: string[]) {
+    const shares = await this.prisma.listShare.findMany({
+      where: { listId: { in: listIds }, status: { in: INVITATION_STATUSES } },
+      orderBy: { invitedAt: 'asc' },
+    });
+
+    const byListId = new Map<string, Invitation[]>();
+    for (const share of shares) {
+      const existing = byListId.get(share.listId);
+      if (existing) {
+        existing.push(toInvitation(share));
+      } else {
+        byListId.set(share.listId, [toInvitation(share)]);
+      }
+    }
+    return byListId;
+  }
+
   private requireTitle(title: string | null | undefined): string {
     const trimmed = title?.trim();
     if (!trimmed) {
       throw new BadRequestException('List title must not be empty');
     }
-    return trimmed;
+    return requireMaxLength(trimmed, 'titleLength', 'List title');
   }
 
   // A List that isn't the caller's own might as well not exist from their

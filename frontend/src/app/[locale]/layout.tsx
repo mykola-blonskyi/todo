@@ -11,13 +11,15 @@ import {
   Nunito,
 } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
-import { getMessages } from 'next-intl/server';
+import { getMessages, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { ThemeProvider } from '@/shared/ui/theme-provider';
 import { QueryProvider } from '@/shared/ui/query-provider';
 import { ServiceWorkerRegistration } from '@/shared/ui/service-worker-registration';
 import { locales, type Locale } from '@shared/lib/i18n/config';
 import { getServerIdentity } from '@shared/lib/server-identity';
+import { DEMO_IDENTITY_SUB } from '@shared/lib/demo';
+import { DemoBanner, DemoProvider } from '@/shared/ui/demo';
 import { viewportThemeColor } from '@features/preferences/chrome';
 import { getAppearance } from '@features/preferences/server';
 import { PreferenceCookieSync, paletteClassName } from '@features/preferences';
@@ -77,10 +79,13 @@ const fontVariables = [
   .map((font) => font.variable)
   .join(' ');
 
-export const metadata: Metadata = {
-  title: 'todolist',
-  description: 'Advanced TODO list at todo.blonskyi.dev',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('Home');
+  return {
+    title: { default: 'todolist', template: '%s · todolist' },
+    description: t('metaDescription'),
+  };
+}
 
 export async function generateViewport(): Promise<Viewport> {
   return { themeColor: viewportThemeColor(await getAppearance()) };
@@ -118,6 +123,7 @@ export default async function LocaleLayout({
     }
   }
 
+  const isDemo = identity?.userId === DEMO_IDENTITY_SUB;
   const { Shell } = getLayoutViews(appearance.layout);
   const paletteClass = paletteClassName(appearance.palette);
 
@@ -132,9 +138,12 @@ export default async function LocaleLayout({
         <ThemeProvider mode={appearance.mode} owner={appearance.owner}>
           <NextIntlClientProvider locale={locale} messages={messages}>
             <QueryProvider>
-              <Shell locale={locale} appearance={appearance} nav={nav}>
-                {children}
-              </Shell>
+              <DemoProvider isDemo={isDemo}>
+                {isDemo ? <DemoBanner /> : null}
+                <Shell locale={locale} appearance={appearance} nav={nav}>
+                  {children}
+                </Shell>
+              </DemoProvider>
             </QueryProvider>
           </NextIntlClientProvider>
           {appearance.fromBackend ? (

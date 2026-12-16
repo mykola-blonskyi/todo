@@ -13,19 +13,24 @@ const forged = {
 // early on public paths, and a dotted path because the matcher excluded it
 // while the route behind it still rendered.
 test.describe('a forged identity header', () => {
-  test('gets no data from a public page', async ({ request }) => {
-    const response = await request.get('/en/login', { headers: forged });
-    const html = await response.text();
+  for (const [path, marker] of [
+    ['/en/login', 'Sign in to access your lists'],
+    ['/en', 'What it does'],
+  ]) {
+    test(`gets no data from the public page ${path}`, async ({ request }) => {
+      const response = await request.get(path, { headers: forged });
+      const html = await response.text();
 
-    // Asserted first, so "contains no list" cannot pass by the page having
-    // failed to render at all.
-    expect(response.status()).toBe(200);
-    expect(html).toContain('Sign in to access your lists');
+      // Asserted first, so "contains no list" cannot pass by the page having
+      // failed to render at all.
+      expect(response.status()).toBe(200);
+      expect(html).toContain(marker);
 
-    expect(html).not.toContain(E2E_LIST.title);
-    expect(html).not.toContain(E2E_USER.email);
-    expect(html).not.toContain(E2E_USER.name);
-  });
+      expect(html).not.toContain(E2E_LIST.title);
+      expect(html).not.toContain(E2E_USER.email);
+      expect(html).not.toContain(E2E_USER.name);
+    });
+  }
 
   test('does not get a dotted page path past the login gate', async ({
     page,
@@ -40,7 +45,7 @@ test.describe('a forged identity header', () => {
   test('does not stand in for a session on a gated page', async ({ page }) => {
     await page.setExtraHTTPHeaders(forged);
 
-    await page.goto('/en');
+    await page.goto('/en/settings');
 
     await expect(page).toHaveURL(/\/en\/login\?callbackUrl=/);
   });

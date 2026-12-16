@@ -1,7 +1,9 @@
 import { useTranslations } from 'next-intl';
 import { cn } from '@shared/lib/utils';
-import { Link } from '@shared/lib/i18n/navigation';
+import { LegalLinks } from '@features/public-pages/LegalLinks';
 import { LoginSignOutButton } from './LoginSignOutButton';
+import { DeleteAccount } from './DeleteAccount';
+import { NotForDemo } from '@/shared/ui/demo';
 
 interface AccountSettingsProps {
   locale: string;
@@ -18,25 +20,20 @@ export function AccountSettings({
 }: AccountSettingsProps) {
   const t = useTranslations('Settings');
   return (
-    <div
-      className={cn(
-        'flex flex-wrap items-center justify-between gap-3',
-        className,
-      )}
-    >
-      <div className="min-w-0 text-sm">
-        {name ? <div className="font-medium">{name}</div> : null}
-        <div className="truncate text-muted-foreground">
-          {t('signedInAs', { email })}
+    <div className={cn('flex flex-col gap-4', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 text-sm">
+          {name ? <div className="font-medium">{name}</div> : null}
+          <div className="truncate text-muted-foreground">
+            {t('signedInAs', { email })}
+          </div>
+          <LegalLinks className="mt-1 text-xs" />
         </div>
-        <Link
-          href="/privacy"
-          className="text-xs text-muted-foreground underline underline-offset-4"
-        >
-          {t('privacyPolicyLink')}
-        </Link>
+        <LoginSignOutButton locale={locale} />
       </div>
-      <LoginSignOutButton locale={locale} />
+      <NotForDemo reason="deletion">
+        <DeleteAccount locale={locale} />
+      </NotForDemo>
     </div>
   );
 }

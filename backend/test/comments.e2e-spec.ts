@@ -3,20 +3,12 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
-import { stubHubProjectMembers } from './setup/hub';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
   errors?: { extensions: { code: string } }[];
 }
-
-const HUB_MEMBERS = [
-  {
-    hubUserId: 'collaborator-1',
-    email: 'collaborator@example.com',
-    name: 'Collaborator',
-  },
-];
 
 describe('Comments (GraphQL)', () => {
   let app: INestApplication<App>;
@@ -28,7 +20,6 @@ describe('Comments (GraphQL)', () => {
 
     app = moduleFixture.createNestApplication();
     await app.init();
-    stubHubProjectMembers(HUB_MEMBERS);
   });
 
   afterEach(async () => {
@@ -39,13 +30,13 @@ describe('Comments (GraphQL)', () => {
     return {
       'x-user-id': identitySub,
       'x-user-email': email,
-      cookie: `authjs.session-token=${identitySub}-session`,
     };
   }
 
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;
@@ -76,18 +67,23 @@ describe('Comments (GraphQL)', () => {
     listId: string,
     collaborator: Record<string, string>,
   ) {
-    const listShare = await graphql<{ inviteToList: { id: string } }>(
-      `mutation {inviteToList(listId: "${listId}", candidate: {
-        hubUserId: "${collaborator['x-user-id']}",
-        email: "${collaborator['x-user-email']}",
-        name: "Collaborator",
-        image: null
-      }) {id}}`,
+    await graphql(
+      `mutation {inviteToList(listId: "${listId}", email: "${collaborator['x-user-email']}") {userId}}`,
       owner,
     );
 
+    const pending = await graphql<{ pendingInvites: { id: string }[] }>(
+      `
+        query {
+          pendingInvites {
+            id
+          }
+        }
+      `,
+      collaborator,
+    );
     await graphql(
-      `mutation {acceptInvite(shareId: "${listShare.data!.inviteToList.id}") {id}}`,
+      `mutation {acceptInvite(shareId: "${pending.data!.pendingInvites[0].id}") {id}}`,
       collaborator,
     );
   }
@@ -221,12 +217,7 @@ describe('Comments (GraphQL)', () => {
       const collaborator = asUser('collaborator-1', 'collaborator@example.com');
 
       await graphql(
-        `mutation {inviteToList(listId: "${listId}", candidate: {
-          hubUserId: "${collaborator['x-user-id']}",
-          email: "${collaborator['x-user-email']}",
-          name: "Collaborator",
-          image: null
-        }) {id}}`,
+        `mutation {inviteToList(listId: "${listId}", email: "${collaborator['x-user-email']}") {userId}}`,
         owner,
       );
 

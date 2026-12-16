@@ -36,8 +36,8 @@ USER node
 EXPOSE 4000
 
 # Applies pending migrations, then starts the server - see docs/decisions.md
-# for the Coolify env vars this expects (DATABASE_URL, HUB_URL, PROJECT_SLUG,
-# PORT).
+# for the Coolify env vars this expects (DATABASE_URL, GOOGLE_CLIENT_ID,
+# GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY, PORT).
 # `exec` so node replaces sh as PID 1 - otherwise sh holds PID 1, installs no
 # SIGTERM handler, and every redeploy waits out the grace period and SIGKILLs
 # node mid-request.

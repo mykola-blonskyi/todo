@@ -14,10 +14,10 @@ import { UsersService } from '../users/users.service';
 import { PublicUser } from '../users/public-user.model';
 import { CurrentUser } from '../identity/current-user.decorator';
 import type { Identity } from '../identity/identity.types';
-import { ListTemplateRecurrenceType } from '@prisma/client';
-import { ShareCandidateInput } from '../list-shares/share-candidate.input';
-import { ShareCandidate } from '../list-shares/share-candidate.model';
-import { HubSessionCookie } from '../hub/hub-session-cookie.decorator';
+import { NotForDemo } from '../identity/demo-identity';
+import { ListShareStatus, ListTemplateRecurrenceType } from '@prisma/client';
+import { Invitation } from '../list-shares/invitation.model';
+import { TemplateInvite } from './template-invite.model';
 import { Loaders } from '../graphql/loaders.decorator';
 import type { GqlLoaders } from '../graphql/loaders';
 
@@ -36,6 +36,15 @@ export class ListTemplatesResolver {
     return loaders.templateCollaboratorsByTemplateId.load(template.id);
   }
 
+  // Every query that returns a ListTemplate is already scoped to its Owner.
+  @ResolveField(() => [Invitation])
+  invitations(
+    @Parent() template: ListTemplate,
+    @Loaders() loaders: GqlLoaders,
+  ) {
+    return loaders.invitationsByTemplateId.load(template.id);
+  }
+
   @Query(() => [ListTemplate])
   async myListTemplates(@CurrentUser() identity: Identity) {
     const user = await this.usersService.findOrCreateByIdentity(identity);
@@ -51,19 +60,35 @@ export class ListTemplatesResolver {
     return this.listTemplatesService.listTemplate(user.id, id);
   }
 
-  @Query(() => [ShareCandidate])
-  async searchTemplateCandidates(
+  @Query(() => [TemplateInvite])
+  async pendingTemplateInvites(@CurrentUser() identity: Identity) {
+    const user = await this.usersService.findOrCreateByIdentity(identity);
+    return this.listTemplatesService.pendingTemplateInvites(user.id);
+  }
+
+  @Mutation(() => TemplateInvite)
+  async acceptTemplateInvite(
     @CurrentUser() identity: Identity,
-    @HubSessionCookie() sessionCookie: string,
-    @Args('templateId', { type: () => ID }) templateId: string,
-    @Args('q', { type: () => String }) q: string,
+    @Args('inviteId', { type: () => ID }) inviteId: string,
   ) {
     const user = await this.usersService.findOrCreateByIdentity(identity);
-    return this.listTemplatesService.searchTemplateCandidates(
+    return this.listTemplatesService.answerTemplateInvite(
       user.id,
-      templateId,
-      q,
-      sessionCookie,
+      inviteId,
+      ListShareStatus.accepted,
+    );
+  }
+
+  @Mutation(() => TemplateInvite)
+  async declineTemplateInvite(
+    @CurrentUser() identity: Identity,
+    @Args('inviteId', { type: () => ID }) inviteId: string,
+  ) {
+    const user = await this.usersService.findOrCreateByIdentity(identity);
+    return this.listTemplatesService.answerTemplateInvite(
+      user.id,
+      inviteId,
+      ListShareStatus.declined,
     );
   }
 
@@ -171,21 +196,15 @@ export class ListTemplatesResolver {
     return this.listTemplatesService.deleteListTemplate(user.id, id);
   }
 
-  @Mutation(() => PublicUser)
-  async addTemplateCollaborator(
+  @Mutation(() => Invitation)
+  @NotForDemo()
+  async inviteToTemplate(
     @CurrentUser() identity: Identity,
-    @HubSessionCookie() sessionCookie: string,
     @Args('templateId', { type: () => ID }) templateId: string,
-    @Args('candidate', { type: () => ShareCandidateInput })
-    candidate: ShareCandidateInput,
+    @Args('email') email: string,
   ) {
     const user = await this.usersService.findOrCreateByIdentity(identity);
-    return this.listTemplatesService.addTemplateCollaborator(
-      user.id,
-      templateId,
-      candidate,
-      sessionCookie,
-    );
+    return this.listTemplatesService.invite(user, templateId, email);
   }
 
   @Mutation(() => Boolean)

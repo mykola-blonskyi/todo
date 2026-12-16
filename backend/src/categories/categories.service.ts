@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { BulkDeleteResult } from '../graphql/bulk-delete-result.model';
 import { bulkDelete } from '../graphql/bulk-delete';
+import { requireMaxLength } from '../limits';
 
 @Injectable()
 export class CategoriesService {
@@ -63,7 +64,7 @@ export class CategoriesService {
     if (!trimmed) {
       throw new BadRequestException('Category name must not be empty');
     }
-    return trimmed;
+    return requireMaxLength(trimmed, 'titleLength', 'Category name');
   }
 
   private async requireUniqueName(

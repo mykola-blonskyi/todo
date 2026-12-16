@@ -13,9 +13,8 @@ import { UsersService } from '../users/users.service';
 import { ListSharesService } from './list-shares.service';
 import { CurrentUser } from '../identity/current-user.decorator';
 import type { Identity } from '../identity/identity.types';
-import { ShareCandidateInput } from './share-candidate.input';
-import { ShareCandidate } from './share-candidate.model';
-import { HubSessionCookie } from '../hub/hub-session-cookie.decorator';
+import { NotForDemo } from '../identity/demo-identity';
+import { Invitation } from './invitation.model';
 import { Loaders } from '../graphql/loaders.decorator';
 import type { GqlLoaders } from '../graphql/loaders';
 
@@ -32,42 +31,15 @@ export class ListSharesResolver {
     return loaders.listById.load(listShare.listId);
   }
 
-  @ResolveField()
-  user(@Parent() listShare: ListShare, @Loaders() loaders: GqlLoaders) {
-    return loaders.userById.load(listShare.userId);
-  }
-
-  @Query(() => [ShareCandidate])
-  async searchShareCandidates(
-    @CurrentUser() identity: Identity,
-    @HubSessionCookie() sessionCookie: string,
-    @Args('listId', { type: () => ID }) listId: string,
-    @Args('q', { type: () => String }) q: string,
-  ) {
-    const user = await this.usersService.findOrCreateByIdentity(identity);
-    return this.listSharesService.searchShareCandidates(
-      user.id,
-      listId,
-      q,
-      sessionCookie,
-    );
-  }
-
-  @Mutation(() => ListShare)
+  @Mutation(() => Invitation)
+  @NotForDemo()
   async inviteToList(
     @CurrentUser() identity: Identity,
-    @HubSessionCookie() sessionCookie: string,
     @Args('listId', { type: () => ID }) listId: string,
-    @Args('candidate', { type: () => ShareCandidateInput })
-    candidate: ShareCandidateInput,
+    @Args('email') email: string,
   ) {
     const user = await this.usersService.findOrCreateByIdentity(identity);
-    return this.listSharesService.invite(
-      user.id,
-      listId,
-      candidate,
-      sessionCookie,
-    );
+    return this.listSharesService.invite(user, listId, email);
   }
 
   @Query(() => [ListShare])

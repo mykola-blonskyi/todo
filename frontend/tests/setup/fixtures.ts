@@ -17,17 +17,16 @@ export const nav: NavData = {
     name: 'Mykola',
     googleCalendarConnected: false,
     googleCalendarNeedsReconnect: false,
+    googleCalendarAvailable: true,
+    googleCalendarVerified: true,
   },
   categories: [
     { id: 'c-work', name: 'Work', createdAt: '2026-09-01T00:00:00.000Z' },
     { id: 'c-home', name: 'Home', createdAt: '2026-09-01T00:00:00.000Z' },
   ],
   pendingInvites: [
-    {
-      id: 'inv-1',
-      invitedAt: '2026-09-05T00:00:00.000Z',
-      list: { id: 'l-q4', title: 'Q4 planning' },
-    },
+    { id: 'inv-1', kind: 'list', title: 'Q4 planning' },
+    { id: 'inv-2', kind: 'template', title: 'Monthly budget' },
   ],
   templates: [{ id: 't-weekly', title: 'Weekly review', status: 'active' }],
   lists: [
@@ -111,6 +110,9 @@ export const listDetail: ListDetailData = {
   createdAt: '2026-09-01T10:00:00.000Z',
   myCategory: { id: 'c-work', name: 'Work' },
   collaborators: [anna],
+  invitations: [
+    { userId: 'u-ben', email: 'ben@example.com', status: 'pending' },
+  ],
   comments: [
     {
       id: 'cm-1',
@@ -154,4 +156,5 @@ export const template: ListTemplate = {
   timezone: 'Europe/Madrid',
   status: 'active',
   collaborators: [],
+  invitations: [],
 };

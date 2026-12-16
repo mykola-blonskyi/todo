@@ -12,12 +12,8 @@ the hub. Full design rationale in [docs/decisions.md](../docs/decisions.md); dom
 **That v1 scope is delivered and live.** Phases 1–7 below are complete; Phases 8–11 are post-v1
 work, tracked the same way.
 
-This file tracks phase-level progress. The ticket-level, dependency-ordered breakdown lives in
-Plane (`plane.blonskyi.dev`, workspace `blonskyi`, project `TODO`) — see
-[docs/agents/issue-tracker.md](../docs/agents/issue-tracker.md). The GitHub Issues this file used
-to link were migrated there on 2026-08-07 and are all closed, and Plane's numbering does **not**
-match the old one, so every reference below is a Plane id (`TODO-n`). Code review still happens on
-GitHub pull requests.
+This file tracks active work. Plane, where the `TODO-n` tickets below lived, no longer resolves
+(checked 2026-12-16), so those ids are history. Code review happens on GitHub pull requests.
 
 ---
 
@@ -235,3 +231,30 @@ Follow-ups, now tracked as tickets of their own:
       eight findings left open in
       [reports/audits/2026-09-13-full-stack-audit.md](../reports/audits/2026-09-13-full-stack-audit.md)
 
+---
+
+## Epic: public launch (ADR-019)
+
+Branch `epic/public-launch`. Each task is one PR into it. Rules: business-rules.md 1, 4, 11, 14, 30-33.
+The epic merges to `main`, which deploys, only on the owner's go-ahead.
+
+Wave 1, in parallel:
+- [x] **PL-1 Sharing by email.** Lists and templates invite an exact address, the hub client is gone,
+      template collaborators consent once (Rules 4, 14)
+- [x] **PL-2 Limits.** Caps, request throttling, and a secret between frontend and backend (Rule 30)
+- [x] **PL-3 Public pages.** Signed-out home page, Terms, full Privacy Policy, links at sign-in
+
+Wave 2, in parallel, after wave 1:
+- [x] **PL-4 Account deletion** (Rule 31)
+- [x] **PL-5 Demo account** (Rule 32)
+- [x] **PL-6 Calendar's own Google client**, gated until verified, with the submission pack (Rule 33)
+
+Wave 3:
+- [x] **PL-7 Integration.** Full sign-up to sharing walkthrough, docs, launch checklist
+      ([docs/launch.md](../docs/launch.md))
+
+Owner's steps:
+- [ ] Create the Google Cloud project, verify the domain, submit for verification
+- [x] Add `BACKEND_SECRET` in Coolify (owner, 2026-12-16)
+- [ ] Finish docs/launch.md step 1, merge the epic, then re-register the `todolist` client with
+      `REGISTER_OPEN_REGISTRATION=true`

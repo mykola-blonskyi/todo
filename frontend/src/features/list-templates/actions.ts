@@ -3,9 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from '@shared/lib/i18n/navigation';
 import { getLocale } from 'next-intl/server';
-import { graphqlFetch } from '@shared/lib/graphql-client';
+import { graphqlFetch, limitReached } from '@shared/lib/graphql-client';
+import type { LimitName } from '@shared/lib/limits';
 import type { RecurrenceType } from './types';
-import type { ShareCandidate } from '@features/list-sharing';
+import { sendInvitation } from '@features/list-sharing/invite';
+import type { InviteOutcome } from '@features/list-sharing';
 
 export interface TemplateFormInput {
   title: string;
@@ -19,13 +21,22 @@ export interface TemplateFormInput {
   timezone: string;
 }
 
-export async function createListTemplateAction(input: TemplateFormInput) {
-  const data = await graphqlFetch<{ createListTemplate: { id: string } }>(
-    `mutation CreateListTemplate($title: String!, $taskTitles: [String!]!, $recurrenceType: ListTemplateRecurrenceType!, $timezone: String!, $weekDays: [Int!], $dayOfMonth: Int, $intervalDays: Int, $streakDays: Int, $streakStartDate: DateTime) {
-      createListTemplate(title: $title, taskTitles: $taskTitles, recurrenceType: $recurrenceType, timezone: $timezone, weekDays: $weekDays, dayOfMonth: $dayOfMonth, intervalDays: $intervalDays, streakDays: $streakDays, streakStartDate: $streakStartDate) { id }
-    }`,
-    { ...input },
-  );
+export async function createListTemplateAction(
+  input: TemplateFormInput,
+): Promise<LimitName | undefined> {
+  let data: { createListTemplate: { id: string } };
+  try {
+    data = await graphqlFetch<{ createListTemplate: { id: string } }>(
+      `mutation CreateListTemplate($title: String!, $taskTitles: [String!]!, $recurrenceType: ListTemplateRecurrenceType!, $timezone: String!, $weekDays: [Int!], $dayOfMonth: Int, $intervalDays: Int, $streakDays: Int, $streakStartDate: DateTime) {
+        createListTemplate(title: $title, taskTitles: $taskTitles, recurrenceType: $recurrenceType, timezone: $timezone, weekDays: $weekDays, dayOfMonth: $dayOfMonth, intervalDays: $intervalDays, streakDays: $streakDays, streakStartDate: $streakStartDate) { id }
+      }`,
+      { ...input },
+    );
+  } catch (error) {
+    const limit = limitReached(error);
+    if (!limit) throw error;
+    return limit;
+  }
 
   revalidatePath('/[locale]/templates', 'page');
   const locale = await getLocale();
@@ -35,13 +46,19 @@ export async function createListTemplateAction(input: TemplateFormInput) {
 export async function updateListTemplateAction(
   id: string,
   input: TemplateFormInput,
-) {
-  await graphqlFetch(
-    `mutation UpdateListTemplate($id: ID!, $title: String, $taskTitles: [String!], $recurrenceType: ListTemplateRecurrenceType, $timezone: String, $weekDays: [Int!], $dayOfMonth: Int, $intervalDays: Int, $streakDays: Int, $streakStartDate: DateTime) {
-      updateListTemplate(id: $id, title: $title, taskTitles: $taskTitles, recurrenceType: $recurrenceType, timezone: $timezone, weekDays: $weekDays, dayOfMonth: $dayOfMonth, intervalDays: $intervalDays, streakDays: $streakDays, streakStartDate: $streakStartDate) { id }
-    }`,
-    { ...input, id },
-  );
+): Promise<LimitName | undefined> {
+  try {
+    await graphqlFetch(
+      `mutation UpdateListTemplate($id: ID!, $title: String, $taskTitles: [String!], $recurrenceType: ListTemplateRecurrenceType, $timezone: String, $weekDays: [Int!], $dayOfMonth: Int, $intervalDays: Int, $streakDays: Int, $streakStartDate: DateTime) {
+        updateListTemplate(id: $id, title: $title, taskTitles: $taskTitles, recurrenceType: $recurrenceType, timezone: $timezone, weekDays: $weekDays, dayOfMonth: $dayOfMonth, intervalDays: $intervalDays, streakDays: $streakDays, streakStartDate: $streakStartDate) { id }
+      }`,
+      { ...input, id },
+    );
+  } catch (error) {
+    const limit = limitReached(error);
+    if (!limit) throw error;
+    return limit;
+  }
 
   revalidatePath('/[locale]/templates/[id]', 'page');
 }
@@ -77,43 +94,21 @@ export async function deleteListTemplateAction(id: string) {
   redirect({ href: '/templates', locale });
 }
 
-export async function searchTemplateCandidatesAction(
+export async function inviteToTemplateAction(
   templateId: string,
-  q: string,
-): Promise<ShareCandidate[]> {
-  if (!q.trim()) {
-    return [];
+  email: string,
+): Promise<InviteOutcome> {
+  const outcome = await sendInvitation(
+    `mutation InviteToTemplate($templateId: ID!, $email: String!) {
+      inviteToTemplate(templateId: $templateId, email: $email) { userId }
+    }`,
+    { templateId, email },
+  );
+
+  if (outcome === 'sent') {
+    revalidatePath('/[locale]/templates/[id]', 'page');
   }
-
-  const data = await graphqlFetch<{
-    searchTemplateCandidates: ShareCandidate[];
-  }>(
-    `query SearchTemplateCandidates($templateId: ID!, $q: String!) {
-      searchTemplateCandidates(templateId: $templateId, q: $q) {
-        hubUserId
-        email
-        name
-        image
-      }
-    }`,
-    { templateId, q },
-  );
-
-  return data.searchTemplateCandidates;
-}
-
-export async function addTemplateCollaboratorAction(
-  templateId: string,
-  candidate: ShareCandidate,
-) {
-  await graphqlFetch(
-    `mutation AddTemplateCollaborator($templateId: ID!, $candidate: ShareCandidateInput!) {
-      addTemplateCollaborator(templateId: $templateId, candidate: $candidate) { id }
-    }`,
-    { templateId, candidate },
-  );
-
-  revalidatePath('/[locale]/templates/[id]', 'page');
+  return outcome;
 }
 
 export async function removeTemplateCollaboratorAction(

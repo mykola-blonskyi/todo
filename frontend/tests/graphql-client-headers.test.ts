@@ -13,6 +13,7 @@ const fetchMock = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
   process.env.BACKEND_URL = 'http://backend.test/graphql';
   vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockResolvedValue(
@@ -71,5 +72,59 @@ describe('graphqlFetch identity headers', () => {
 
     expect(sentHeaders()['x-user-name']).toBeUndefined();
     expect(sentHeaders()['x-user-image']).toBeUndefined();
+  });
+});
+
+describe('graphqlFetch sign-in time', () => {
+  it('sends the session sign-in time as a decimal string', async () => {
+    getServerIdentity.mockResolvedValue({
+      userId: 'sub-1',
+      email: 'owner@example.com',
+      signedInAt: 1_700_000_000_000,
+    });
+    const { graphqlFetch } = await import('@shared/lib/graphql-client');
+
+    await graphqlFetch('query { me { id } }');
+
+    expect(sentHeaders()['x-user-signed-in-at']).toBe('1700000000000');
+  });
+
+  it('omits it for a session from before the marker existed', async () => {
+    getServerIdentity.mockResolvedValue({
+      userId: 'sub-1',
+      email: 'owner@example.com',
+    });
+    const { graphqlFetch } = await import('@shared/lib/graphql-client');
+
+    await graphqlFetch('query { me { id } }');
+
+    expect(sentHeaders()['x-user-signed-in-at']).toBeUndefined();
+  });
+});
+
+describe('graphqlFetch backend secret', () => {
+  beforeEach(() => {
+    getServerIdentity.mockResolvedValue({
+      userId: 'sub-1',
+      email: 'owner@example.com',
+    });
+  });
+
+  it('sends BACKEND_SECRET on every call', async () => {
+    vi.stubEnv('BACKEND_SECRET', 'shared-secret');
+    const { graphqlFetch } = await import('@shared/lib/graphql-client');
+
+    await graphqlFetch('query { me { id } }');
+
+    expect(sentHeaders()['x-backend-secret']).toBe('shared-secret');
+  });
+
+  it('sends no secret when none is configured, so the backend refuses', async () => {
+    vi.stubEnv('BACKEND_SECRET', '');
+    const { graphqlFetch } = await import('@shared/lib/graphql-client');
+
+    await graphqlFetch('query { me { id } }');
+
+    expect(sentHeaders()['x-backend-secret']).toBeUndefined();
   });
 });

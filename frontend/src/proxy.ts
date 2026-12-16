@@ -15,18 +15,17 @@ const intlMiddleware = createMiddleware(routing);
 
 const APP_URL = process.env.APP_URL!;
 
-// Built from the same locale list next-intl's routing config uses, so a
-// future locale addition can't silently fall out of sync with this pattern.
-// next-intl's localePrefix is 'always', so these pages are always at
-// /<locale>/login and /<locale>/privacy.
+// The only pages a signed-out visitor may load, matched exactly: the home
+// page, sign-in, Terms and Privacy, each with or without a locale prefix (a
+// prefixless one is just next-intl's redirect into its localized twin). Built
+// from the same locale list next-intl's routing config uses, so a new locale
+// can't fall out of sync with it.
 //
-// /privacy is public for the same reason /login is: Google's OAuth consent
-// screen links to it as the app's Privacy Policy for the calendar.events
-// scope (see docs/decisions.md ADR-004), and Google's review - like any
-// visitor reading it before signing in - has to be able to load it logged
-// out.
+// Google's OAuth verification needs the home page and the Privacy Policy to
+// load logged out (ADR-019), and /login itself must never be gated, or an
+// unauthenticated visit would redirect to /login forever.
 const PUBLIC_PATH_PATTERN = new RegExp(
-  `^/(?:${locales.join('|')})/(?:login|privacy)(?:/|$)`,
+  `^(?:/(?:${locales.join('|')}))?(?:/(?:login|privacy|terms))?/?$`,
 );
 
 function pathLocale(pathname: string): Locale | null {
@@ -92,26 +91,22 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // The sign-in page itself must never be gated - otherwise an
-  // unauthenticated visit redirects to /login, which redirects to /login,
-  // forever. /privacy rides along for the reason above.
-  if (PUBLIC_PATH_PATTERN.test(pathname)) {
-    return intlMiddleware(request);
-  }
-
-  const loginUrl = signInUrl(redirectLocale(request));
-  // Don't use request.url here - behind Coolify/Traefik it resolves to the
-  // container's internal bind address, not the public origin (same gotcha the
-  // hub's own post-login/route.ts documents). Combine the actual path/query
-  // with our own known-public origin instead.
-  const currentUrl = new URL(
-    request.nextUrl.pathname + request.nextUrl.search,
-    APP_URL,
-  );
-  loginUrl.searchParams.set('callbackUrl', currentUrl.toString());
-
   const identity = await getIdentity(request);
   if (!identity) {
+    if (PUBLIC_PATH_PATTERN.test(pathname)) {
+      return intlMiddleware(request);
+    }
+
+    const loginUrl = signInUrl(redirectLocale(request));
+    // Don't use request.url here - behind Coolify/Traefik it resolves to the
+    // container's internal bind address, not the public origin (same gotcha
+    // the hub's own post-login/route.ts documents). Combine the actual
+    // path/query with our own known-public origin instead.
+    const currentUrl = new URL(
+      request.nextUrl.pathname + request.nextUrl.search,
+      APP_URL,
+    );
+    loginUrl.searchParams.set('callbackUrl', currentUrl.toString());
     return NextResponse.redirect(loginUrl);
   }
 

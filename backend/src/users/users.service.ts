@@ -1,4 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Identity } from '../identity/identity.types';
 import {
@@ -10,15 +15,17 @@ import {
   UserTheme,
 } from '@prisma/client';
 
-interface Candidate {
-  hubUserId: string;
-  email: string;
-  name?: string | null;
-  image?: string | null;
+// AppModule's formatError turns this into extensions.code ACCOUNT_DELETED.
+export class AccountDeletedException extends UnauthorizedException {
+  constructor() {
+    super('This account was deleted');
+  }
 }
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   // Lazily resolves the local shadow User row from the trusted identity
@@ -26,127 +33,171 @@ export class UsersService {
   // call while leaving locale/theme (this app's own preferences) alone.
   //
   // ONLY call this with an identity the caller cannot forge - i.e. the
-  // trusted @CurrentUser() of the request. It overwrites email/name/image
-  // unconditionally, so passing it client-supplied data describing someone
-  // else lets any caller corrupt a real user's profile; use
-  // findOrCreateCandidate for that.
+  // trusted @CurrentUser() of the request. It overwrites email/name/image, so
+  // passing it client-supplied data describing someone else lets any caller
+  // corrupt a real user's profile.
   //
-  // Falls back to matching on email when no row carries this identitySub yet:
-  // findOrCreateCandidate may already have created one keyed by the hub's own
-  // id, and creating a second row would only collide on User.email's unique
-  // constraint. Same reconciliation login's own db.UpsertGoogleUser does
-  // (docs/decisions.md ADR-016).
-  findOrCreateByIdentity(identity: Identity) {
-    return this.prisma.$transaction(async (tx) => {
-      const bySub = await tx.user.findUnique({
-        where: { identitySub: identity.identitySub },
-      });
-
-      if (bySub) {
-        return tx.user.update({
-          where: { identitySub: identity.identitySub },
-          data: {
-            email: identity.email,
-            name: identity.name,
-            image: identity.image,
-          },
-        });
-      }
-
-      const byEmail = await tx.user.findUnique({
-        where: { email: identity.email },
-      });
-
-      if (byEmail) {
-        return tx.user.update({
-          where: { email: identity.email },
-          data: {
-            identitySub: identity.identitySub,
-            name: identity.name,
-            image: identity.image,
-          },
-        });
-      }
-
-      return tx.user.create({
-        data: {
-          identitySub: identity.identitySub,
-          email: identity.email,
-          name: identity.name,
-          image: identity.image,
-        },
-      });
-    });
-  }
-
-  // For resolving a client-supplied candidate (share invite, template
-  // collaborator, ...) describing a User other than the caller. Never
-  // overwrites an existing profile: the candidate data is unverified GraphQL
-  // input, not a trusted identity header.
-  //
-  // candidate.hubUserId is the hub's own userId (HubClientService's
-  // project-members search, ADR-009), not a login `sub`, and is written into
-  // identitySub as-is - login has no equivalent search yet (TODO-54). When
-  // that person later signs in for real, findOrCreateByIdentity reattaches
-  // this row by email instead of leaving it stranded.
-  //
-  // Email is the second lookup for the same reason, in the other direction:
-  // someone who has already signed in carries login's `sub`, which never
-  // equals the hub id the search returns, so matching on identitySub alone
-  // meant every invite aimed at an existing user tried to create a second row
-  // and collided on User.email - i.e. sharing failed for exactly the people
-  // who use the app. Unlike findOrCreateByIdentity this leaves the row it
-  // finds untouched, identitySub included: a candidate is client-supplied, so
-  // writing it would let any caller repoint a real user's row at an id of
-  // their choosing.
-  async findOrCreateCandidate(candidate: Candidate): Promise<User> {
+  // A row with no identitySub is a stub an invitation created (ADR-019); the
+  // first sign-in with its address claims it. A row that already has an
+  // identitySub is never rebound to another one by email. Each step is its
+  // own statement rather than one long transaction, so concurrent first
+  // requests settle on the same row instead of deadlocking.
+  async findOrCreateByIdentity(identity: Identity): Promise<User> {
     try {
-      return await this.resolveCandidate(candidate);
+      return await this.resolveIdentity(identity);
     } catch (error) {
-      // Two invites for the same new person in flight at once. The retry is
-      // out here rather than around the create because Postgres aborts the
-      // whole transaction on the constraint violation, so a read inside it
-      // only raises again.
+      // A concurrent first request created the row in between.
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        return this.resolveCandidate(candidate);
+        return this.resolveIdentity(identity);
       }
       throw error;
     }
   }
 
-  private resolveCandidate(candidate: Candidate): Promise<User> {
-    return this.prisma.$transaction(async (tx) => {
-      const existing =
-        (await tx.user.findUnique({
-          where: { identitySub: candidate.hubUserId },
-        })) ??
-        (await tx.user.findUnique({ where: { email: candidate.email } }));
+  private async resolveIdentity({
+    identitySub,
+    email,
+    name,
+    image,
+    signedInAt,
+  }: Identity): Promise<User> {
+    const bySub = await this.prisma.user.findUnique({
+      where: { identitySub },
+    });
+    if (bySub) {
+      return this.refreshProfile(bySub, { email, name, image });
+    }
 
-      if (existing) {
-        return existing;
-      }
+    // A session that began before its account was deleted, still open in
+    // another tab or browser, must not bring the account back (Rule 31).
+    const deleted = await this.prisma.deletedAccount.findUnique({
+      where: { identitySub },
+    });
+    if (deleted && !(signedInAt && signedInAt > deleted.deletedAt)) {
+      throw new AccountDeletedException();
+    }
 
-      return tx.user.create({
-        data: {
-          identitySub: candidate.hubUserId,
-          email: candidate.email,
-          name: candidate.name,
-          image: candidate.image,
-        },
-      });
+    // Atomic, so of several first requests at once exactly one claims the
+    // stub; the re-read below finds it for the rest.
+    await this.prisma.user.updateMany({
+      where: { email, identitySub: null },
+      data: { identitySub, name, image },
+    });
+    const claimed = await this.prisma.user.findUnique({
+      where: { identitySub },
+    });
+    if (claimed) {
+      return claimed;
+    }
+
+    const byEmail = await this.prisma.user.findUnique({ where: { email } });
+    // A concurrent first request of this same login created it just now.
+    if (byEmail?.identitySub === identitySub) {
+      return byEmail;
+    }
+    if (byEmail?.identitySub) {
+      throw new ConflictException(
+        'This email address is already linked to another account',
+      );
+    }
+
+    // A stub that appeared since the claim above fails this on email, and the
+    // retry in findOrCreateByIdentity claims it.
+    return this.prisma.user.create({
+      data: { identitySub, email, name, image },
     });
   }
 
-  // For the userById DataLoader (src/graphql/loaders.ts), used by
-  // ListShare.user.
-  async usersByIds(ids: string[]) {
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: ids } },
+  private async refreshProfile(
+    user: User,
+    { email, name, image }: Pick<Identity, 'email' | 'name' | 'image'>,
+  ) {
+    try {
+      return await this.prisma.user.update({
+        where: { id: user.id },
+        data: { email, name, image },
+      });
+    } catch (error) {
+      if (!(
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      )) {
+        throw error;
+      }
+    }
+
+    const merged = await this.absorbStub(user.id, { email, name, image });
+    if (merged) {
+      return merged;
+    }
+    // The new address belongs to someone's account. Keep the old one rather
+    // than merge two people.
+    this.logger.warn(
+      `User ${user.id} changed email to one another account holds; kept the old email`,
+    );
+    return this.prisma.user.update({
+      where: { id: user.id },
+      data: { name, image },
     });
-    return new Map(users.map((user) => [user.id, user]));
+  }
+
+  // The row holding the new address is an unclaimed stub (ADR-019): its
+  // invitations were meant for whoever signs in with that address, so they
+  // move to this User and the stub goes, all in one transaction. Entries on
+  // something this User owns or already has an entry for are dropped. Returns
+  // null, changing nothing, when that row is an account: signed in, or holding
+  // anything beyond invitations (a List, a comment; the RESTRICT foreign
+  // keys refuse the delete).
+  private async absorbStub(
+    userId: string,
+    profile: Pick<Identity, 'email' | 'name' | 'image'>,
+  ): Promise<User | null> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // Locked so a first sign-in cannot claim the stub mid-merge.
+        const [stub] = await tx.$queryRaw<
+          Pick<User, 'id' | 'identitySub'>[]
+        >`SELECT id, "identitySub" FROM "users" WHERE email = ${profile.email} FOR UPDATE`;
+        if (!stub || stub.identitySub) {
+          return null;
+        }
+
+        await tx.listShare.updateMany({
+          where: {
+            userId: stub.id,
+            list: { ownerId: { not: userId }, shares: { none: { userId } } },
+          },
+          data: { userId },
+        });
+        await tx.templateCollaborator.updateMany({
+          where: {
+            userId: stub.id,
+            template: {
+              ownerId: { not: userId },
+              templateCollaborators: { none: { userId } },
+            },
+          },
+          data: { userId },
+        });
+        await tx.listShare.deleteMany({ where: { userId: stub.id } });
+        await tx.templateCollaborator.deleteMany({
+          where: { userId: stub.id },
+        });
+        await tx.user.delete({ where: { id: stub.id } });
+        return tx.user.update({ where: { id: userId }, data: profile });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   // userId is always the caller's own id (resolved via findOrCreateByIdentity

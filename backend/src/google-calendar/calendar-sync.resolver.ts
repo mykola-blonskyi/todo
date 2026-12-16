@@ -3,6 +3,7 @@ import { CalendarSyncService } from './calendar-sync.service';
 import { UsersService } from '../users/users.service';
 import { CurrentUser } from '../identity/current-user.decorator';
 import type { Identity } from '../identity/identity.types';
+import { NotForDemo } from '../identity/demo-identity';
 
 @Resolver()
 export class CalendarSyncResolver {
@@ -12,6 +13,7 @@ export class CalendarSyncResolver {
   ) {}
 
   @Mutation(() => Boolean)
+  @NotForDemo()
   async syncListToCalendar(
     @CurrentUser() identity: Identity,
     @Args('listId', { type: () => ID }) listId: string,

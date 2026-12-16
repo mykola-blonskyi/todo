@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { LoginSignInButton } from '@features/auth/components/LoginSignInButton';
+import { demoEnabled } from '@shared/lib/demo';
 import type { LoginPageProps } from '../types';
 
 // App splash: brand up top, the one button pinned to the thumb zone.
@@ -19,7 +20,7 @@ export function LoginPage({ callbackUrl }: LoginPageProps) {
         <p className="mt-2 text-base text-muted-foreground">{t('subtitle')}</p>
       </div>
       <div className="[&_button]:h-12 [&_button]:text-base">
-        <LoginSignInButton callbackUrl={callbackUrl} />
+        <LoginSignInButton callbackUrl={callbackUrl} demo={demoEnabled()} />
       </div>
     </main>
   );

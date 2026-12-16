@@ -92,7 +92,7 @@ own middleware already validated against the hub.
 
 Date: 2026-07-28
 
-Status: Accepted
+Status: Superseded by ADR-019
 
 ### Context
 The hub's Google OAuth Client is registered for identity-only scopes (`openid`/`email`/`profile`).
@@ -246,7 +246,7 @@ authenticated test flows instead of driving real Google OAuth.
 
 Date: 2026-07-28
 
-Status: Accepted
+Status: Superseded by ADR-019
 
 ### Context
 Sharing a List needs a way to search for share targets by name/email among users who already have
@@ -943,3 +943,56 @@ real check is at the data layer, which is what Next.js's own guidance for this v
 - `signInUrl` takes a `Locale` rather than a `string`, so an unvalidated `NEXT_LOCALE` cookie — a
   cookie any `.blonskyi.dev` host can set — can no longer make the sign-in redirect resolve
   off-origin.
+
+---
+
+## ADR-019: todolist is open to the public, with limits instead of tiers
+
+Date: 2026-12-16
+
+Status: Accepted
+
+### Context
+Access to todolist was granted by hand. login's ADR-022 lets one client admit anyone, and `fitness`
+already went public that way. todolist was built for people who know each other: sharing searched a
+directory of approved people, nothing was rate limited, an account could not be deleted, and a
+template could add someone to its Lists without asking.
+
+### Decision
+**Anyone can register.** The `todolist` client at login is marked open-registration, as the last
+step, once everything below is live. Sign-in itself does not change. Launch is Google only; email
+with password appears by itself when login gets a mail provider.
+
+**Sharing is by exact email and no longer involves the hub** (supersedes ADR-009). There is no user
+search, because a directory of strangers leaks names and addresses. An invite to an address nobody
+has registered waits on a `User` row with no `identitySub`, which the first sign-in with that
+address claims. The inviter gets the same answer whether or not the address is registered.
+
+**A template collaborator consents once.** They accept the template invitation, and later
+Occurrences are then shared with them as accepted.
+
+**Everyone gets the same limits**, with no paid tier: see business-rules.md Rule 30. The backend also
+requires a secret shared with the frontend, so reaching its port is no longer enough to act as anyone.
+
+**Account deletion is immediate and irreversible**, and takes the owner's shared Lists with it.
+Ownership is not transferred. Data export is by email request until there is demand for a button.
+
+**A demo account is one click from the sign-in page**, shared, writable and reset nightly.
+
+**Google Calendar gets its own Google Cloud project** (supersedes ADR-004). Google verifies consent
+screens per project, and the hub's identity client cannot carry todolist's name, homepage and
+privacy policy. Until Google approves the scope, only people already connected can use Calendar: an
+unverified project is capped at 100 new users over its lifetime, and the cap cannot be reset.
+
+### Alternatives Considered
+- **Keep the hub's member search** - rejected: people who registered openly hold no hub session, and
+  it would show strangers to each other
+- **Invite links** - rejected: a forwarded link admits people the owner never named
+- **Transfer Lists to a Collaborator when the owner leaves** - rejected: it hands content to someone
+  who never agreed to own it
+- **Wait for Google's verification before opening** - rejected: Calendar is optional
+
+### Consequences
+- Everyone with Calendar connected has to reconnect once, because tokens belong to the old client
+- Keeping someone out means blocking them at login, which blocks them everywhere
+- The database is covered by the shared Postgres dump, which lives on the same host as the data

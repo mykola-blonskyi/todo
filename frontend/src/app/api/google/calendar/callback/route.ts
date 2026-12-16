@@ -5,6 +5,7 @@ import { LOCALE_COOKIE, parseLocale } from '@shared/lib/i18n/config';
 import { graphqlFetch } from '@shared/lib/graphql-client';
 import {
   GOOGLE_OAUTH_STATE_COOKIE,
+  googleCalendarAvailable,
   googleCalendarRedirectUri,
 } from '../shared';
 
@@ -18,8 +19,11 @@ export async function GET(request: NextRequest) {
     routing.defaultLocale;
   const settingsUrl = new URL(`${process.env.APP_URL}/${locale}/settings`);
 
-  function redirectWithResult(result: 'connected' | 'error') {
-    settingsUrl.searchParams.set('googleCalendar', result);
+  // null: no banner, Settings itself says why (Rule 33).
+  function redirectWithResult(result: 'connected' | 'error' | null) {
+    if (result) {
+      settingsUrl.searchParams.set('googleCalendar', result);
+    }
     const response = NextResponse.redirect(settingsUrl);
     response.cookies.delete(GOOGLE_OAUTH_STATE_COOKIE);
     return response;
@@ -47,7 +51,8 @@ export async function GET(request: NextRequest) {
       identity,
     );
   } catch {
-    return redirectWithResult('error');
+    const available = await googleCalendarAvailable(identity).catch(() => true);
+    return redirectWithResult(available ? 'error' : null);
   }
 
   return redirectWithResult('connected');

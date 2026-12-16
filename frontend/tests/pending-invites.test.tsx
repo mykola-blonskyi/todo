@@ -6,6 +6,8 @@ import { PendingInvites } from '@/features/list-sharing/PendingInvites';
 vi.mock('@/features/list-sharing/actions', () => ({
   acceptInviteAction: vi.fn(),
   declineInviteAction: vi.fn(),
+  acceptTemplateInviteAction: vi.fn(),
+  declineTemplateInviteAction: vi.fn(),
 }));
 
 describe('PendingInvites', () => {
@@ -21,23 +23,15 @@ describe('PendingInvites', () => {
     renderWithIntl(
       <PendingInvites
         invites={[
-          {
-            id: 'share-1',
-            invitedAt: '2026-08-10T00:00:00.000Z',
-            list: { id: 'list-1', title: 'Groceries' },
-          },
-          {
-            id: 'share-2',
-            invitedAt: '2026-08-10T00:00:00.000Z',
-            list: { id: 'list-2', title: 'Chores' },
-          },
+          { id: 'share-1', kind: 'list', title: 'Groceries' },
+          { id: 'invite-2', kind: 'template', title: 'Weekly chores' },
         ]}
       />,
     );
 
     expect(screen.getByText('Pending invites')).toBeInTheDocument();
     expect(screen.getByText('Groceries')).toBeInTheDocument();
-    expect(screen.getByText('Chores')).toBeInTheDocument();
+    expect(screen.getByText('Weekly chores')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Accept' })).toHaveLength(2);
   });
 });

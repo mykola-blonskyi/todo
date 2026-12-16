@@ -4,16 +4,12 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { stubHubProjectMembers } from './setup/hub';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
   errors?: { extensions: { code: string } }[];
 }
-
-const HUB_MEMBERS = [
-  { hubUserId: 'collab-1', email: 'collab@example.com', name: 'Collab' },
-];
 
 // Regression guard for TODO-47: proves the fan-out query below issues the
 // same number of DB queries whether myLists returns one List or three -
@@ -32,7 +28,6 @@ describe('DataLoader batching (myLists fan-out)', () => {
 
     app = moduleFixture.createNestApplication();
     await app.init();
-    stubHubProjectMembers(HUB_MEMBERS);
 
     prisma = app.get(PrismaService);
     queryCount = 0;
@@ -49,13 +44,13 @@ describe('DataLoader batching (myLists fan-out)', () => {
     return {
       'x-user-id': identitySub,
       'x-user-email': email,
-      cookie: `authjs.session-token=${identitySub}-session`,
     };
   }
 
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;
@@ -88,18 +83,23 @@ describe('DataLoader batching (myLists fan-out)', () => {
       owner,
     );
 
-    const inviteBody = await graphql<{ inviteToList: { id: string } }>(
-      `mutation {inviteToList(listId: "${listId}", candidate: {
-        hubUserId: "${collaborator['x-user-id']}",
-        email: "${collaborator['x-user-email']}",
-        name: "Collab",
-        image: null
-      }) {id}}`,
+    await graphql(
+      `mutation {inviteToList(listId: "${listId}", email: "${collaborator['x-user-email']}") {userId}}`,
       owner,
     );
 
+    const pending = await graphql<{ pendingInvites: { id: string }[] }>(
+      `
+        query {
+          pendingInvites {
+            id
+          }
+        }
+      `,
+      collaborator,
+    );
     await graphql(
-      `mutation {acceptInvite(shareId: "${inviteBody.data!.inviteToList.id}"){id}}`,
+      `mutation {acceptInvite(shareId: "${pending.data!.pendingInvites[0].id}"){id}}`,
       collaborator,
     );
 
@@ -181,6 +181,7 @@ describe('DataLoader batching (myLists fan-out)', () => {
   it('still rejects a request with no identity headers', async () => {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .send({ query: `query { myLists { id } }` });
 
     const body = res.body as GraphQLResponse<unknown>;

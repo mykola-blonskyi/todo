@@ -9,13 +9,15 @@ import { ListTemplatesService } from '../list-templates/list-templates.service';
 import { CommentsService } from '../comments/comments.service';
 import { ListCategoryAssignmentsService } from '../list-category-assignments/list-category-assignments.service';
 import { parseIdentity } from '../identity/parse-identity';
+import type { Invitation } from '../list-shares/invitation.model';
 
 export interface GqlLoaders {
   tasksByListId: DataLoader<string, Task[]>;
   acceptedCollaboratorsByListId: DataLoader<string, User[]>;
   templateCollaboratorsByTemplateId: DataLoader<string, User[]>;
+  invitationsByListId: DataLoader<string, Invitation[]>;
+  invitationsByTemplateId: DataLoader<string, Invitation[]>;
   listById: DataLoader<string, List | null>;
-  userById: DataLoader<string, User | null>;
   currentUser: DataLoader<string, User>;
   commentsByTaskId: DataLoader<string, Comment[]>;
   commentsByListId: DataLoader<string, Comment[]>;
@@ -98,13 +100,21 @@ export function createLoaders(
       },
     ),
 
-    listById: new DataLoader(async (ids: readonly string[]) => {
-      const byId = await listsService.listsByIds([...ids]);
-      return ids.map((id) => byId.get(id) ?? null);
+    invitationsByListId: new DataLoader(async (listIds: readonly string[]) => {
+      const byListId = await listsService.invitationsByListIds([...listIds]);
+      return listIds.map((id) => byListId.get(id) ?? []);
     }),
 
-    userById: new DataLoader(async (ids: readonly string[]) => {
-      const byId = await usersService.usersByIds([...ids]);
+    invitationsByTemplateId: new DataLoader(
+      async (templateIds: readonly string[]) => {
+        const byTemplateId =
+          await listTemplatesService.invitationsByTemplateIds([...templateIds]);
+        return templateIds.map((id) => byTemplateId.get(id) ?? []);
+      },
+    ),
+
+    listById: new DataLoader(async (ids: readonly string[]) => {
+      const byId = await listsService.listsByIds([...ids]);
       return ids.map((id) => byId.get(id) ?? null);
     }),
 

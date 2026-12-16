@@ -10,6 +10,7 @@ import { GoogleCalendarService } from './google-calendar.service';
 import { UsersService } from '../users/users.service';
 import { CurrentUser } from '../identity/current-user.decorator';
 import type { Identity } from '../identity/identity.types';
+import { DEMO_EMAIL, NotForDemo } from '../identity/demo-identity';
 
 // Contributes a field to User (owned by UsersModule) without UsersModule
 // needing to import this module back - see google-calendar.module.ts.
@@ -32,7 +33,23 @@ export class GoogleCalendarResolver {
     return this.googleCalendarService.needsReconnect(user.id);
   }
 
+  // Whether the Rule 33 gate is open, so Settings can warn that a Disconnect
+  // cannot be undone while it is closed.
+  @ResolveField(() => Boolean)
+  googleCalendarVerified() {
+    return this.googleCalendarService.isVerified();
+  }
+
+  @ResolveField(() => Boolean)
+  googleCalendarAvailable(@Parent() user: User) {
+    if (user.email === DEMO_EMAIL) {
+      return false;
+    }
+    return this.googleCalendarService.canConnect(user.id);
+  }
+
   @Mutation(() => Boolean)
+  @NotForDemo()
   async connectGoogleCalendar(
     @CurrentUser() identity: Identity,
     @Args('code') code: string,

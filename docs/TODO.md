@@ -9,24 +9,9 @@ numbers no longer match; anything below referencing a ticket uses its Plane id (
 
 ## Backlog
 
-- [ ] `searchShareCandidates`/`searchTemplateCandidates` still depend on the hub's
-      `/api/auth/project-members` endpoint (`backend/src/hub/hub-client.service.ts`), forwarding the
-      caller's cookie header — deliberately left as-is by ADR-016 (converting todolist to the
-      `login` IdP), since login has no directory/search endpoint yet. This now depends on the user
-      separately holding a live hub session (`.blonskyi.dev` cookie) from having visited the hub
-      directly — no longer guaranteed just by using todolist, since todolist's own session no longer
-      comes from the hub. (Only the hub's own cookie is passed through in `graphqlFetch`;
-      todolist's is not the hub's to receive and it couldn't validate it anyway.) Needs a login-side
-      equivalent of the hub's ADR-009 endpoint (or the `client_members` table exposed some other
-      way) before this dependency can be fully removed. `scripts/hub-callers.sh` reports how many
-      call sites remain (4 today) and what gets deleted alongside the last one.
-- [ ] That count went from 2 to 4 deliberately. Rule 4 requires the project-access check at invite
-      time, and nothing was performing it: `inviteToList` and `addTemplateCollaborator` took a
-      fully client-supplied candidate and minted a `User` row for whatever address it named. They
-      call the same hub endpoint the search does now, so both mutations need the caller's live hub
-      session exactly as the search already did. Enforcing a rule the app documents is worth a
-      wider migration surface, but it does widen it: the login-side replacement has to cover the
-      invite path, not just the search box.
+- [ ] An accepted TemplateCollaborator cannot withdraw their consent: leaving one spawned List does
+      not stop later Occurrences from sharing with them. Only the template's owner can remove them
+      (Rule 14). Needs a "leave template" action if anyone asks for it.
 - [ ] Real-time updates (WebSocket subscriptions) instead of refresh-to-see-changes
 - [ ] Telegram bot notification channel (business-rules.md Rule 7 names this as a possible future
       addition, not built now)
@@ -58,6 +43,10 @@ numbers no longer match; anything below referencing a ticket uses its Plane id (
 
 ## Done
 
+- [x] Sharing no longer calls the hub (ADR-019, PL-1): Lists and templates invite an exact email
+      address, an unregistered address waits on a stub `User`, and `backend/src/hub/`,
+      `searchShareCandidates`/`searchTemplateCandidates` and the backend's `HUB_URL`/`PROJECT_SLUG`
+      are gone. Replaces the deferred project-members dependency ADR-016 left behind.
 - [x] `CHROME_TOKEN` mirrored the six `Shell.tsx` files with nothing enforcing it (TODO-67):
       `e2e/chrome-color.spec.ts` renders each layout in the browser, samples the background colours
       painted along the top edge of the viewport, and asserts the emitted `theme-color` is among

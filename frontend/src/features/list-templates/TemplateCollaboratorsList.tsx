@@ -1,22 +1,26 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { InvitationRow } from '@features/list-sharing';
+import type { Collaborator, Invitation } from '@features/list-sharing';
 import { TemplateCollaboratorRow } from './TemplateCollaboratorRow';
-import type { Collaborator } from '@features/list-sharing';
+import { removeTemplateCollaboratorAction } from './actions';
 
 interface TemplateCollaboratorsListProps {
   templateId: string;
   collaborators: Collaborator[];
+  invitations: Invitation[];
 }
 
 // No empty state - same call as CollaboratorsList (list-sharing).
 export function TemplateCollaboratorsList({
   templateId,
   collaborators,
+  invitations,
 }: TemplateCollaboratorsListProps) {
   const t = useTranslations('ListTemplates');
 
-  if (collaborators.length === 0) {
+  if (collaborators.length === 0 && invitations.length === 0) {
     return null;
   }
 
@@ -31,6 +35,15 @@ export function TemplateCollaboratorsList({
             key={collaborator.id}
             templateId={templateId}
             collaborator={collaborator}
+          />
+        ))}
+        {invitations.map((invitation) => (
+          <InvitationRow
+            key={invitation.userId}
+            invitation={invitation}
+            onRemove={() =>
+              removeTemplateCollaboratorAction(templateId, invitation.userId)
+            }
           />
         ))}
       </ul>

@@ -3,9 +3,13 @@ import { Button } from '@ui/components/button';
 import { Input } from '@ui/components/input';
 import { Label } from '@ui/components/label';
 import { Badge } from '@ui/components/badge';
+import { LimitForm } from '@ui/limit-message';
+import { LIMITS } from '@shared/lib/limits';
 import { cn } from '@shared/lib/utils';
 import { formatOccurrenceDate } from '@shared/lib/dates';
-import { ShareSearch, CollaboratorsList } from '@features/list-sharing';
+import { NotForDemo } from '@/shared/ui/demo';
+import { InviteByEmailForm, CollaboratorsList } from '@features/list-sharing';
+import { inviteToListAction } from '@features/list-sharing/actions';
 import {
   CommentThread,
   addListCommentAction,
@@ -23,7 +27,7 @@ import {
   deleteTaskAction,
   moveTaskAction,
 } from './actions';
-import { DeleteListButton } from './DeleteListButton';
+import { ConfirmButton } from '@ui/confirm-button';
 import { TaskRow } from './TaskRow';
 import { CategoryAssign } from './CategoryAssign';
 import type { ListDetailData } from './types';
@@ -46,16 +50,17 @@ export function ListTitleForm({
   const t = useTranslations('Lists');
   const renameWithId = renameListAction.bind(null, list.id);
   return (
-    <form action={renameWithId} className={cn('flex gap-2', className)}>
+    <LimitForm action={renameWithId} className={cn('flex gap-2', className)}>
       <Input
         name="title"
         defaultValue={list.title}
         required
+        maxLength={LIMITS.titleLength}
         aria-label={t('titleLabel')}
         className={cn('text-xl font-semibold', inputClassName)}
       />
       <Button type="submit">{t('saveButton')}</Button>
-    </form>
+    </LimitForm>
   );
 }
 
@@ -144,8 +149,6 @@ export function TaskSection({
     moveUp: tTasks('moveUp'),
     moveDown: tTasks('moveDown'),
     dueDateLabel: tTasks('dueDateLabel'),
-    editTitleLabel: (title: string) => tTasks('editTitleLabel', { title }),
-    editDueDateLabel: (title: string) => tTasks('editDueDateLabel', { title }),
   };
 
   return (
@@ -161,15 +164,16 @@ export function TaskSection({
         </h2>
       ) : null}
 
-      <form action={createTaskWithId} className="flex gap-2">
+      <LimitForm action={createTaskWithId} className="flex gap-2">
         <Input
           name="title"
           placeholder={tTasks('createPlaceholder')}
           aria-label={tTasks('createPlaceholder')}
           required
+          maxLength={LIMITS.titleLength}
         />
         <Button type="submit">{tTasks('addButton')}</Button>
-      </form>
+      </LimitForm>
 
       {list.tasks.length === 0 ? (
         <p className="text-sm text-muted-foreground">{tTasks('emptyState')}</p>
@@ -246,12 +250,17 @@ export function ListSharingSection({
               {tSharing('title')}
             </h2>
           ) : null}
-          <ShareSearch listId={list.id} />
+          <NotForDemo reason="sharing">
+            <InviteByEmailForm
+              invite={inviteToListAction.bind(null, list.id)}
+            />
+          </NotForDemo>
         </section>
       ) : null}
       <CollaboratorsList
         listId={list.id}
         collaborators={list.collaborators}
+        invitations={list.invitations}
         isOwner={list.isOwner}
         myUserId={myUserId}
       />
@@ -264,7 +273,7 @@ export function DeleteListControl({ list, className }: BlockProps) {
   const deleteWithId = deleteListAction.bind(null, list.id);
   return (
     <div className={className}>
-      <DeleteListButton
+      <ConfirmButton
         action={deleteWithId}
         label={t('deleteButton')}
         confirmMessage={t('deleteConfirm')}

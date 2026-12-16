@@ -40,10 +40,11 @@ vi.mock('@/features/todo-list/actions', () => ({
   moveTaskAction: vi.fn(),
 }));
 vi.mock('@/features/list-sharing/actions', () => ({
-  searchShareCandidatesAction: vi.fn(),
   inviteToListAction: vi.fn(),
   acceptInviteAction: vi.fn(),
   declineInviteAction: vi.fn(),
+  acceptTemplateInviteAction: vi.fn(),
+  declineTemplateInviteAction: vi.fn(),
   removeCollaboratorAction: vi.fn(),
   leaveListAction: vi.fn(),
 }));
@@ -63,8 +64,7 @@ vi.mock('@/features/list-templates/actions', () => ({
   pauseListTemplateAction: vi.fn(),
   resumeListTemplateAction: vi.fn(),
   deleteListTemplateAction: vi.fn(),
-  searchTemplateCandidatesAction: vi.fn(),
-  addTemplateCollaboratorAction: vi.fn(),
+  inviteToTemplateAction: vi.fn(),
   removeTemplateCollaboratorAction: vi.fn(),
 }));
 vi.mock('@/features/google-calendar/actions', () => ({
@@ -74,6 +74,9 @@ vi.mock('@/features/google-calendar/actions', () => ({
 // plain button stands in for the sign-out form.
 vi.mock('@/features/auth/components/LoginSignOutButton', () => ({
   LoginSignOutButton: () => <button type="button">Sign out</button>,
+}));
+vi.mock('@/features/auth/components/DeleteAccount', () => ({
+  DeleteAccount: () => <button type="button">Delete account</button>,
 }));
 vi.mock('@/features/auth/actions', () => ({ signOutAction: vi.fn() }));
 vi.mock('next-auth/react', () => ({
@@ -118,7 +121,7 @@ describe.each(layouts)('layout: %s', (layout) => {
     }
   });
 
-  it('lists page links to every list and surfaces the pending invite', () => {
+  it('lists page links to every list and surfaces both pending invites', () => {
     const { ListsPage } = views;
     renderWithProviders(
       <ListsPage nav={nav} lists={nav.lists} filter={unfiltered} />,
@@ -133,9 +136,10 @@ describe.each(layouts)('layout: %s', (layout) => {
       );
     }
     expect(screen.getAllByText('Q4 planning').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Monthly budget').length).toBeGreaterThan(0);
     expect(
       screen.getAllByRole('button', { name: 'Accept' }).length,
-    ).toBeGreaterThan(0);
+    ).toBeGreaterThanOrEqual(nav.pendingInvites.length);
   });
 
   it('lists page dates template-spawned lists, and only those', () => {
@@ -293,9 +297,11 @@ describe.each(layouts)('layout: %s', (layout) => {
     expect(screen.getAllByText('Fix drag-reorder').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('checkbox').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/Safari date input looks off/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Email address')).toBeInTheDocument();
     expect(
-      screen.getByPlaceholderText('Search by name or email'),
-    ).toBeInTheDocument();
+      screen.getAllByText('ben@example.com').length,
+      `${layout}: the pending invitation, by address`,
+    ).toBeGreaterThan(0);
     expect(
       screen.getAllByRole('button', { name: 'Delete' }).length,
     ).toBeGreaterThan(0);
@@ -394,6 +400,26 @@ describe.each(layouts)('layout: %s', (layout) => {
     ).toBeInTheDocument();
   });
 
+  it('settings page links to the Terms and the Privacy Policy', () => {
+    const { SettingsPage } = views;
+    renderWithProviders(
+      <SettingsPage
+        nav={nav}
+        locale="en"
+        appearance={appearance}
+        googleCalendarBanner={null}
+      />,
+    );
+
+    const legal = screen.getByRole('navigation', { name: 'Legal' });
+    expect(
+      within(legal).getByRole('link', { name: 'Terms of Use' }),
+    ).toHaveAttribute('href', '/terms');
+    expect(
+      within(legal).getByRole('link', { name: 'Privacy Policy' }),
+    ).toHaveAttribute('href', '/privacy');
+  });
+
   it('login page renders the sign-in form', async () => {
     const { LoginPage } = views;
     renderWithProviders(<LoginPage locale="en" appearance={appearance} />);
@@ -403,5 +429,13 @@ describe.each(layouts)('layout: %s', (layout) => {
         name: 'Continue to login.blonskyi.dev',
       }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/By continuing you accept the/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute(
+      'href',
+      '/terms',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Privacy Policy' }),
+    ).toHaveAttribute('href', '/privacy');
   });
 });

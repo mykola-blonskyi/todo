@@ -1,9 +1,14 @@
 import { useTranslations } from 'next-intl';
 import { cn } from '@shared/lib/utils';
 import { TemplateForm } from './TemplateForm';
-import { TemplateCollaboratorSearch } from './TemplateCollaboratorSearch';
+import { NotForDemo } from '@/shared/ui/demo';
+import { InviteByEmailForm } from '@features/list-sharing';
 import { TemplateCollaboratorsList } from './TemplateCollaboratorsList';
-import { createListTemplateAction, updateListTemplateAction } from './actions';
+import {
+  createListTemplateAction,
+  updateListTemplateAction,
+  inviteToTemplateAction,
+} from './actions';
 import type { ListTemplate } from './types';
 
 interface TemplateEditorProps {
@@ -68,11 +73,16 @@ export function TemplateEditor({
         <h2 className="text-sm font-medium text-muted-foreground">
           {t('collaboratorsTitle')}
         </h2>
-        <TemplateCollaboratorSearch templateId={template.id} />
+        <NotForDemo reason="sharing">
+          <InviteByEmailForm
+            invite={inviteToTemplateAction.bind(null, template.id)}
+          />
+        </NotForDemo>
       </section>
       <TemplateCollaboratorsList
         templateId={template.id}
         collaborators={template.collaborators}
+        invitations={template.invitations}
       />
     </div>
   );

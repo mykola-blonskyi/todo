@@ -1,6 +1,12 @@
 import NextAuth from 'next-auth';
+import Credentials from 'next-auth/providers/credentials';
+import { DEMO_EMAIL, DEMO_IDENTITY_SUB, demoEnabled } from '@shared/lib/demo';
 import { jwtCallback } from './jwt-callback';
-import { SESSION_COOKIE_NAME, SESSION_COOKIE_SECURE } from './session-cookie';
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_COOKIE_SECURE,
+  SESSION_MAX_AGE_S,
+} from './session-cookie';
 
 // No database adapter: todolist keeps its own Prisma User shadow table, so
 // there's no Auth.js-managed accounts table to link against either
@@ -32,13 +38,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         };
       },
     },
+    // The shared demo account (Rule 32), mounted at /api/auth/callback/demo;
+    // login is never contacted. It reads nothing from the request, so no
+    // visitor can name another identity. jwt-callback.ts takes the sub from
+    // this provider's id.
+    Credentials({
+      id: 'demo',
+      credentials: {},
+      authorize: () =>
+        demoEnabled()
+          ? { id: DEMO_IDENTITY_SUB, email: DEMO_EMAIL, name: 'Demo' }
+          : null,
+    }),
   ],
   session: {
     strategy: 'jwt',
-    // 24h, matching login's own IdP session and refresh-token TTLs. True
-    // per-request revocation would need login's RFC 7662 introspection
+    // True per-request revocation would need login's RFC 7662 introspection
     // endpoint (its ADR-006, opt-in per client) - deferred, not enabled here.
-    maxAge: 60 * 60 * 24,
+    maxAge: SESSION_MAX_AGE_S,
   },
   cookies: {
     sessionToken: {

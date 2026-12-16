@@ -4,22 +4,12 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { testDb } from './setup/db';
-import { stubHubProjectMembers } from './setup/hub';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
   errors?: { extensions: { code: string } }[];
 }
-
-const HUB_MEMBERS = [
-  { hubUserId: 'hub-2', email: 'collab@example.com', name: 'Collab' },
-  {
-    hubUserId: 'victim-1',
-    email: 'attacker-controlled@evil.example.com',
-    name: 'Spoofed Name',
-  },
-  { hubUserId: 'hub-3', email: 'x@example.com', name: null },
-];
 
 describe('ListTemplate (GraphQL)', () => {
   let app: INestApplication<App>;
@@ -31,28 +21,20 @@ describe('ListTemplate (GraphQL)', () => {
 
     app = moduleFixture.createNestApplication();
     await app.init();
-    stubHubProjectMembers(HUB_MEMBERS);
   });
 
   afterEach(async () => {
     await app.close();
   });
 
-  function asUser(hubUserId: string, email: string) {
-    return {
-      'x-user-id': hubUserId,
-      'x-user-email': email,
-      // A real browser always sends this on every request - only
-      // searchTemplateCandidates actually reads it (see HubSessionCookie,
-      // TODO-54), but every caller in this file gets one so the helper
-      // matches a real request shape.
-      cookie: `authjs.session-token=${hubUserId}-session`,
-    };
+  function asUser(identitySub: string, email: string) {
+    return { 'x-user-id': identitySub, 'x-user-email': email };
   }
 
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;
@@ -417,243 +399,164 @@ describe('ListTemplate (GraphQL)', () => {
     expect(survivedList.templateId).toBeNull();
   });
 
-  it('adds and removes a default TemplateCollaborator for the owner', async () => {
-    const owner = asUser('hub-1', 'owner@example.com');
-    const id = await createListTemplate(owner, 'Weekly Cleaning');
+  describe('template invitations (Rule 14)', () => {
+    const collaborator = asUser('hub-2', 'collab@example.com');
 
-    const addBody = await graphql<{
-      addTemplateCollaborator: { id: string; name: string };
-    }>(
-      `mutation { addTemplateCollaborator(templateId: "${id}", candidate: { hubUserId: "hub-2", email: "collab@example.com", name: "Collab", image: null }) { id name } }`,
-      owner,
-    );
-    expect(addBody.data?.addTemplateCollaborator.name).toBe('Collab');
-    const collaboratorId = addBody.data!.addTemplateCollaborator.id;
-
-    const listedBody = await graphql<{
-      myListTemplates: { collaborators: { id: string }[] }[];
-    }>(
-      `
-        query {
-          myListTemplates {
-            collaborators {
-              id
-            }
-          }
-        }
-      `,
-      owner,
-    );
-    expect(listedBody.data?.myListTemplates[0].collaborators).toEqual([
-      { id: collaboratorId },
-    ]);
-
-    const removeBody = await graphql<{ removeTemplateCollaborator: boolean }>(
-      `mutation { removeTemplateCollaborator(templateId: "${id}", targetUserId: "${collaboratorId}") }`,
-      owner,
-    );
-    expect(removeBody.data?.removeTemplateCollaborator).toBe(true);
-
-    const afterRemove = await graphql<{
-      myListTemplates: { collaborators: unknown[] }[];
-    }>(
-      `
-        query {
-          myListTemplates {
-            collaborators {
-              id
-            }
-          }
-        }
-      `,
-      owner,
-    );
-    expect(afterRemove.data?.myListTemplates[0].collaborators).toEqual([]);
-  });
-
-  it("does not overwrite an existing user's real profile with a spoofed candidate", async () => {
-    // Plant the victim's real profile the normal way - any authenticated
-    // request upserts the caller's own shadow row via findOrCreateByIdentity.
-    const victim = asUser('victim-1', 'victim@example.com');
-    await createListTemplate(victim, 'Victims own template');
-
-    const owner = asUser('hub-1', 'owner@example.com');
-    const id = await createListTemplate(owner, 'Weekly Cleaning');
-
-    const body = await graphql<{ addTemplateCollaborator: { id: string } }>(
-      `mutation { addTemplateCollaborator(templateId: "${id}", candidate: { hubUserId: "victim-1", email: "attacker-controlled@evil.example.com", name: "Spoofed Name", image: null }) { id } }`,
-      owner,
-    );
-    expect(body.errors).toBeUndefined();
-
-    const victimRow = await testDb.user.findUniqueOrThrow({
-      where: { identitySub: 'victim-1' },
-    });
-    expect(victimRow.email).toBe('victim@example.com');
-    expect(victimRow.name).toBeNull();
-  });
-
-  it('adding the same collaborator twice does not error (idempotent)', async () => {
-    const owner = asUser('hub-1', 'owner@example.com');
-    const id = await createListTemplate(owner, 'Weekly Cleaning');
-    const candidate = `{ hubUserId: "hub-2", email: "collab@example.com", name: "Collab", image: null }`;
-
-    await graphql(
-      `mutation { addTemplateCollaborator(templateId: "${id}", candidate: ${candidate}) { id } }`,
-      owner,
-    );
-    const secondAdd = await graphql<{
-      addTemplateCollaborator: { id: string };
-    }>(
-      `mutation { addTemplateCollaborator(templateId: "${id}", candidate: ${candidate}) { id } }`,
-      owner,
-    );
-
-    expect(secondAdd.errors).toBeUndefined();
-
-    const listedBody = await graphql<{
-      myListTemplates: { collaborators: unknown[] }[];
-    }>(
-      `
-        query {
-          myListTemplates {
-            collaborators {
-              id
-            }
-          }
-        }
-      `,
-      owner,
-    );
-    expect(listedBody.data?.myListTemplates[0].collaborators).toHaveLength(1);
-  });
-
-  it('denies addTemplateCollaborator and removeTemplateCollaborator for a non-owner', async () => {
-    const owner = asUser('hub-1', 'owner@example.com');
-    const id = await createListTemplate(owner, 'Weekly Cleaning');
-    const other = asUser('hub-2', 'other@example.com');
-
-    const addBody = await graphql<{ addTemplateCollaborator: unknown }>(
-      `mutation { addTemplateCollaborator(templateId: "${id}", candidate: { hubUserId: "hub-3", email: "x@example.com", name: null, image: null }) { id } }`,
-      other,
-    );
-    expect(addBody.data).toBeNull();
-    expect(addBody.errors?.[0]).toBeDefined();
-
-    const removeBody = await graphql<{ removeTemplateCollaborator: unknown }>(
-      `mutation { removeTemplateCollaborator(templateId: "${id}", targetUserId: "does-not-matter") }`,
-      other,
-    );
-    expect(removeBody.data).toBeNull();
-    expect(removeBody.errors?.[0]).toBeDefined();
-  });
-
-  it('denies removing a collaborator who was never added', async () => {
-    const owner = asUser('hub-1', 'owner@example.com');
-    const id = await createListTemplate(owner, 'Weekly Cleaning');
-
-    const body = await graphql<{ removeTemplateCollaborator: unknown }>(
-      `mutation { removeTemplateCollaborator(templateId: "${id}", targetUserId: "00000000-0000-0000-0000-000000000000") }`,
-      owner,
-    );
-
-    expect(body.data).toBeNull();
-    expect(body.errors?.[0]).toBeDefined();
-  });
-
-  describe('searching for template candidates (searchTemplateCandidates)', () => {
-    // The hub's own wire shape (ADR-009) - userId, not hubUserId. Mapped to
-    // our hubUserId naming inside HubClientService (TODO-54).
-    const hubWirePayload = [
-      {
-        userId: 'hub-user-1',
-        email: 'a@example.com',
-        name: 'A',
-        image: null,
-      },
-    ];
-    const expectedCandidates = [
-      {
-        hubUserId: 'hub-user-1',
-        email: 'a@example.com',
-        name: 'A',
-        image: null,
-      },
-    ];
-
-    beforeEach(() => {
-      jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValue(new Response(JSON.stringify(hubWirePayload)));
-    });
-
-    afterEach(() => {
-      jest.restoreAllMocks();
-    });
-
-    it('returns the candidates the hub returns', async () => {
-      const owner = asUser('hub-1', 'owner@example.com');
-      const id = await createListTemplate(owner, 'Weekly Cleaning');
-
-      const body = await graphql<{ searchTemplateCandidates: unknown[] }>(
-        `query {searchTemplateCandidates(templateId: "${id}", q: "a") {hubUserId email name image}}`,
+    async function invite(
+      owner: Record<string, string>,
+      templateId: string,
+      email: string,
+    ) {
+      return graphql<{
+        inviteToTemplate: { userId: string; email: string; status: string };
+      }>(
+        `mutation { inviteToTemplate(templateId: "${templateId}", email: "${email}") { userId email status } }`,
         owner,
       );
+    }
 
-      expect(body.errors).toBeUndefined();
-      expect(body.data!.searchTemplateCandidates).toEqual(expectedCandidates);
-    });
+    async function templateSharing(
+      owner: Record<string, string>,
+      templateId: string,
+    ) {
+      const body = await graphql<{
+        listTemplate: {
+          collaborators: { id: string; name: string | null }[];
+          invitations: { userId: string; email: string; status: string }[];
+        };
+      }>(
+        `query { listTemplate(id: "${templateId}") { collaborators { id name } invitations { userId email status } } }`,
+        owner,
+      );
+      return body.data!.listTemplate;
+    }
 
-    it('denies searchTemplateCandidates for a non-owner', async () => {
+    async function pendingTemplateInvites(headers: Record<string, string>) {
+      const body = await graphql<{
+        pendingTemplateInvites: {
+          id: string;
+          status: string;
+          template: { id: string; title: string };
+        }[];
+      }>(
+        `
+          query {
+            pendingTemplateInvites {
+              id
+              status
+              template {
+                id
+                title
+              }
+            }
+          }
+        `,
+        headers,
+      );
+      return body.data!.pendingTemplateInvites;
+    }
+
+    it('lists the invitee as a pending invitation until they accept, then as a collaborator', async () => {
       const owner = asUser('hub-1', 'owner@example.com');
-      const other = asUser('hub-2', 'other@example.com');
       const id = await createListTemplate(owner, 'Weekly Cleaning');
 
-      const body = await graphql<{ searchTemplateCandidates: unknown[] }>(
-        `query {searchTemplateCandidates(templateId: "${id}", q: "a") {hubUserId email name image}}`,
+      const invited = await invite(owner, id, 'collab@example.com');
+      expect(invited.errors).toBeUndefined();
+      const userId = invited.data!.inviteToTemplate.userId;
+      expect(await templateSharing(owner, id)).toEqual({
+        collaborators: [],
+        invitations: [
+          { userId, email: 'collab@example.com', status: 'pending' },
+        ],
+      });
+
+      const [pending] = await pendingTemplateInvites(
+        asUser('hub-2', 'collab@example.com'),
+      );
+      expect(pending).toMatchObject({
+        status: 'pending',
+        template: { id, title: 'Weekly Cleaning' },
+      });
+
+      const accepted = await graphql<{
+        acceptTemplateInvite: { status: string; respondedAt: string | null };
+      }>(
+        `mutation { acceptTemplateInvite(inviteId: "${pending.id}") { status respondedAt } }`,
+        { ...collaborator, 'x-user-name': 'Collab' },
+      );
+      expect(accepted.data!.acceptTemplateInvite.status).toBe('accepted');
+      expect(accepted.data!.acceptTemplateInvite.respondedAt).not.toBeNull();
+      expect(await pendingTemplateInvites(collaborator)).toEqual([]);
+      expect(await templateSharing(owner, id)).toEqual({
+        collaborators: [{ id: userId, name: 'Collab' }],
+        invitations: [],
+      });
+
+      const removed = await graphql<{ removeTemplateCollaborator: boolean }>(
+        `mutation { removeTemplateCollaborator(templateId: "${id}", targetUserId: "${userId}") }`,
+        owner,
+      );
+      expect(removed.data!.removeTemplateCollaborator).toBe(true);
+      expect(await templateSharing(owner, id)).toEqual({
+        collaborators: [],
+        invitations: [],
+      });
+    });
+
+    it('lets only the invitee answer, and only once', async () => {
+      const owner = asUser('hub-1', 'owner@example.com');
+      const id = await createListTemplate(owner, 'Weekly Cleaning');
+      await invite(owner, id, 'collab@example.com');
+      const [pending] = await pendingTemplateInvites(collaborator);
+
+      for (const headers of [owner, asUser('hub-3', 'other@example.com')]) {
+        const body = await graphql(
+          `mutation { acceptTemplateInvite(inviteId: "${pending.id}") { id } }`,
+          headers,
+        );
+        expect(body.errors?.[0].extensions.code).toBe('NOT_FOUND');
+      }
+
+      await graphql(
+        `mutation { declineTemplateInvite(inviteId: "${pending.id}") { id } }`,
+        collaborator,
+      );
+      const again = await graphql(
+        `mutation { acceptTemplateInvite(inviteId: "${pending.id}") { id } }`,
+        collaborator,
+      );
+      expect(again.errors?.[0].extensions.code).toBe('CONFLICT');
+    });
+
+    it('denies inviteToTemplate and removeTemplateCollaborator for a non-owner', async () => {
+      const owner = asUser('hub-1', 'owner@example.com');
+      const other = asUser('hub-3', 'other@example.com');
+      const id = await createListTemplate(owner, 'Weekly Cleaning');
+      const invited = await invite(owner, id, 'collab@example.com');
+
+      const inviteBody = await invite(other, id, 'x@example.com');
+      expect(inviteBody.data).toBeNull();
+      expect(inviteBody.errors?.[0].extensions.code).toBe('NOT_FOUND');
+
+      const removeBody = await graphql<{ removeTemplateCollaborator: unknown }>(
+        `mutation { removeTemplateCollaborator(templateId: "${id}", targetUserId: "${invited.data!.inviteToTemplate.userId}") }`,
         other,
       );
-
-      expect(body.data).toBeNull();
-      expect(body.errors?.[0]).toBeDefined();
+      expect(removeBody.data).toBeNull();
+      expect(removeBody.errors?.[0].extensions.code).toBe('NOT_FOUND');
     });
 
-    it("forwards the caller's own session cookie to the hub (TODO-54)", async () => {
-      const fetchSpy = jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValue(new Response(JSON.stringify(hubWirePayload)));
-
+    it('denies removing a collaborator who was never added', async () => {
       const owner = asUser('hub-1', 'owner@example.com');
       const id = await createListTemplate(owner, 'Weekly Cleaning');
 
-      await graphql<{ searchTemplateCandidates: unknown[] }>(
-        `query {searchTemplateCandidates(templateId: "${id}", q: "a") {hubUserId email name image}}`,
+      const body = await graphql<{ removeTemplateCollaborator: unknown }>(
+        `mutation { removeTemplateCollaborator(templateId: "${id}", targetUserId: "00000000-0000-0000-0000-000000000000") }`,
         owner,
       );
 
-      const calledInit = fetchSpy.mock.calls[0][1] as { headers: HeadersInit };
-
-      expect(calledInit.headers).toEqual({ cookie: owner.cookie });
-    });
-
-    it('rejects searchTemplateCandidates without a session cookie, never calling the hub', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch');
-
-      const owner = asUser('hub-1', 'owner@example.com');
-      const id = await createListTemplate(owner, 'Weekly Cleaning');
-      const ownerWithoutCookie = {
-        'x-user-id': 'hub-1',
-        'x-user-email': 'owner@example.com',
-      };
-
-      const body = await graphql<{ searchTemplateCandidates: unknown[] }>(
-        `query {searchTemplateCandidates(templateId: "${id}", q: "a") {hubUserId email name image}}`,
-        ownerWithoutCookie,
-      );
-
       expect(body.data).toBeNull();
       expect(body.errors?.[0]).toBeDefined();
-      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 

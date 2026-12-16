@@ -6,6 +6,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { ListsService } from '../src/lists/lists.service';
 import { testDb } from './setup/db';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
@@ -44,6 +45,7 @@ describe('Stale template List auto-archive (Rule 28)', () => {
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;
@@ -310,8 +312,8 @@ describe('Stale template List auto-archive (Rule 28)', () => {
     });
     await seedList({ title: 'Week 2', templateId, createdAt: NEWER });
     await listsService.archiveStaleTemplateLists(NOW);
-    // Accepted straight into the DB - inviting goes through the hub's
-    // member search, which this spec has no business exercising.
+    // Accepted straight into the DB - the invite flow is not what this spec
+    // exercises.
     const other = await testDb.user.create({
       data: { identitySub: 'hub-other', email: 'other@example.com' },
     });
@@ -319,6 +321,7 @@ describe('Stale template List auto-archive (Rule 28)', () => {
       data: {
         listId: stale,
         userId: other.id,
+        invitedEmail: other.email,
         status: 'accepted',
         respondedAt: NOW,
       },

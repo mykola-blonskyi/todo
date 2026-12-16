@@ -5,31 +5,22 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { GoogleCalendarApiClient } from '../src/google-calendar/google-calendar-api.client';
 import { testDb } from './setup/db';
-import { stubHubProjectMembers } from './setup/hub';
+import { backendSecretHeader } from './setup/backend-secret';
 
 interface GraphQLResponse<T> {
   data: T | null;
   errors?: { extensions: { code: string } }[];
 }
 
-const HUB_MEMBERS = [
-  {
-    hubUserId: 'collaborator-1',
-    email: 'collaborator@example.com',
-    name: 'Collaborator',
-  },
-  { hubUserId: 'collaborator-a', email: 'a@example.com', name: 'Collaborator' },
-  { hubUserId: 'collaborator-b', email: 'b@example.com', name: 'Collaborator' },
-];
-
-// The Google OAuth token endpoint is also `fetch`, unrelated to the hub
-// roster - routed through the roster's fallback so both keep working.
+// The Google OAuth token endpoint is the only `fetch` these tests reach.
 function mockTokenExchange(body: unknown, ok = true) {
-  return stubHubProjectMembers(HUB_MEMBERS, () =>
-    Promise.resolve(
-      new Response(JSON.stringify(body), { status: ok ? 200 : 400 }),
-    ),
-  );
+  return jest
+    .spyOn(global, 'fetch')
+    .mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(body), { status: ok ? 200 : 400 }),
+      ),
+    );
 }
 
 describe('Calendar sync (GraphQL)', () => {
@@ -38,6 +29,7 @@ describe('Calendar sync (GraphQL)', () => {
   let deleteEvent: jest.Mock;
 
   beforeEach(async () => {
+    process.env.GOOGLE_CALENDAR_VERIFIED = 'true';
     upsertEvent = jest.fn().mockResolvedValue({
       eventId: 'event-1',
       calendarId: 'primary',
@@ -53,10 +45,10 @@ describe('Calendar sync (GraphQL)', () => {
 
     app = moduleFixture.createNestApplication();
     await app.init();
-    stubHubProjectMembers(HUB_MEMBERS);
   });
 
   afterEach(async () => {
+    delete process.env.GOOGLE_CALENDAR_VERIFIED;
     await app.close();
     jest.restoreAllMocks();
   });
@@ -65,13 +57,13 @@ describe('Calendar sync (GraphQL)', () => {
     return {
       'x-user-id': identitySub,
       'x-user-email': email,
-      cookie: `authjs.session-token=${identitySub}-session`,
     };
   }
 
   async function graphql<T>(query: string, headers: Record<string, string>) {
     const res = await request(app.getHttpServer())
       .post('/graphql')
+      .set(backendSecretHeader)
       .set(headers)
       .send({ query });
     return res.body as GraphQLResponse<T>;
@@ -113,7 +105,7 @@ describe('Calendar sync (GraphQL)', () => {
       access_token: 'plain-access-token',
       refresh_token: 'plain-refresh-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
     await graphql(
       `
@@ -126,7 +118,6 @@ describe('Calendar sync (GraphQL)', () => {
       `,
       headers,
     );
-    stubHubProjectMembers(HUB_MEMBERS);
   }
 
   async function deleteList(headers: Record<string, string>, listId: string) {
@@ -141,17 +132,22 @@ describe('Calendar sync (GraphQL)', () => {
     listId: string,
     collaborator: Record<string, string>,
   ) {
-    const listShare = await graphql<{ inviteToList: { id: string } }>(
-      `mutation {inviteToList(listId: "${listId}", candidate: {
-        hubUserId: "${collaborator['x-user-id']}",
-        email: "${collaborator['x-user-email']}",
-        name: "Collaborator",
-        image: null
-      }) {id}}`,
+    await graphql(
+      `mutation {inviteToList(listId: "${listId}", email: "${collaborator['x-user-email']}") {userId}}`,
       owner,
     );
+    const pending = await graphql<{ pendingInvites: { id: string }[] }>(
+      `
+        query {
+          pendingInvites {
+            id
+          }
+        }
+      `,
+      collaborator,
+    );
     await graphql(
-      `mutation {acceptInvite(shareId: "${listShare.data!.inviteToList.id}") {id}}`,
+      `mutation {acceptInvite(shareId: "${pending.data!.pendingInvites[0].id}") {id}}`,
       collaborator,
     );
   }
@@ -348,7 +344,7 @@ describe('Calendar sync (GraphQL)', () => {
     mockTokenExchange({
       access_token: 'refreshed-access-token',
       expires_in: 3600,
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope: 'https://www.googleapis.com/auth/calendar.events.owned',
     });
 
     const body = await graphql<{ syncListToCalendar: boolean }>(

@@ -60,7 +60,7 @@ describe('SyncToCalendarButton', () => {
     );
 
     expect(
-      await screen.findByText('Google Calendar access was revoked.'),
+      await screen.findByText('Google Calendar needs to be reconnected.'),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Reconnect it in Settings' }),

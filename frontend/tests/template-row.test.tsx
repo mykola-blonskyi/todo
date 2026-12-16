@@ -29,6 +29,7 @@ const activeTemplate: ListTemplate = {
   timezone: 'UTC',
   status: 'active',
   collaborators: [],
+  invitations: [],
 };
 
 describe('TemplateRow', () => {
