@@ -47,7 +47,9 @@ export function requireMaxLength(
 }
 
 // Locks the parent row until the transaction ends, so parallel creates under
-// the same parent count one after another and a cap holds exactly.
+// the same parent count one after another and a cap holds exactly. NO KEY
+// UPDATE still serializes those counts, but leaves the row's foreign-key share
+// lock free, so two Owners inviting each other at once do not deadlock.
 export async function lockRow(
   tx: Prisma.TransactionClient,
   table: 'users' | 'lists',
@@ -55,7 +57,7 @@ export async function lockRow(
 ) {
   const rows = await tx.$queryRaw<
     unknown[]
-  >`SELECT 1 FROM ${Prisma.raw(`"${table}"`)} WHERE id = ${id} FOR UPDATE`;
+  >`SELECT 1 FROM ${Prisma.raw(`"${table}"`)} WHERE id = ${id} FOR NO KEY UPDATE`;
   // Deleted since the caller's ownership check: counting an empty parent
   // would pass, then the insert would fail on its foreign key.
   if (rows.length === 0) {

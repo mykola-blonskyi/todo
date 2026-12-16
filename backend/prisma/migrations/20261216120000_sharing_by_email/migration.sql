@@ -32,6 +32,17 @@ ADD COLUMN     "status" "ListShareStatus" NOT NULL DEFAULT 'accepted';
 
 ALTER TABLE "template_collaborators" ALTER COLUMN "status" SET DEFAULT 'pending';
 
+-- AlterTable: the address the Owner typed (Rule 4). Rows from before this
+-- migration take the invitee's address as normalized above.
+ALTER TABLE "list_shares" ADD COLUMN "invitedEmail" TEXT;
+ALTER TABLE "template_collaborators" ADD COLUMN "invitedEmail" TEXT;
+
+UPDATE "list_shares" s SET "invitedEmail" = u."email" FROM "users" u WHERE u."id" = s."userId";
+UPDATE "template_collaborators" c SET "invitedEmail" = u."email" FROM "users" u WHERE u."id" = c."userId";
+
+ALTER TABLE "list_shares" ALTER COLUMN "invitedEmail" SET NOT NULL;
+ALTER TABLE "template_collaborators" ALTER COLUMN "invitedEmail" SET NOT NULL;
+
 -- CreateTable
 CREATE TABLE "invitation_sends" (
     "id" TEXT NOT NULL,

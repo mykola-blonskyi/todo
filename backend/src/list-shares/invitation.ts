@@ -38,11 +38,11 @@ export function requireAwaitingAnswer(status: ListShareStatus) {
 export function toInvitation(entry: {
   userId: string;
   status: ListShareStatus;
-  user: { email: string };
+  invitedEmail: string;
 }): Invitation {
   return {
     userId: entry.userId,
-    email: entry.user.email,
+    email: entry.invitedEmail,
     status: entry.status,
   };
 }
@@ -56,6 +56,7 @@ export interface InvitationEntries {
   create(
     tx: Prisma.TransactionClient,
     userId: string,
+    invitedEmail: string,
   ): Promise<{ status: ListShareStatus }>;
 }
 
@@ -123,7 +124,7 @@ async function invite(
       update: {},
       create: { email },
     });
-    const entry = await entries.create(tx, user.id);
+    const entry = await entries.create(tx, user.id, email);
     await tx.invitationSend.create({ data: { senderId } });
     return { userId: user.id, email, status: entry.status };
   });

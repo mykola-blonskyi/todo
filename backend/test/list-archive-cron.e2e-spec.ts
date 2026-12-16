@@ -321,6 +321,7 @@ describe('Stale template List auto-archive (Rule 28)', () => {
       data: {
         listId: stale,
         userId: other.id,
+        invitedEmail: other.email,
         status: 'accepted',
         respondedAt: NOW,
       },

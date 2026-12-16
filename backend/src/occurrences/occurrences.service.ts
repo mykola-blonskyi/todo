@@ -110,6 +110,7 @@ export class OccurrencesService {
           data: template.templateCollaborators.map((collaborator) => ({
             listId: list.id,
             userId: collaborator.userId,
+            invitedEmail: collaborator.invitedEmail,
             status: ListShareStatus.accepted,
             respondedAt: now,
           })),

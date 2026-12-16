@@ -25,7 +25,8 @@ export class ListSharesService {
         this.prisma.listShare.findUnique({
           where: { listId_userId: { listId, userId } },
         }),
-      create: (tx, userId) => tx.listShare.create({ data: { listId, userId } }),
+      create: (tx, userId, invitedEmail) =>
+        tx.listShare.create({ data: { listId, userId, invitedEmail } }),
     });
   }
 

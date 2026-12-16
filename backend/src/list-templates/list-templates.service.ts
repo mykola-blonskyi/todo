@@ -247,7 +247,6 @@ export class ListTemplatesService {
         templateId: { in: templateIds },
         status: { in: INVITATION_STATUSES },
       },
-      include: { user: { select: { email: true } } },
       orderBy: { addedAt: 'asc' },
     });
 
@@ -271,8 +270,10 @@ export class ListTemplatesService {
         this.prisma.templateCollaborator.findUnique({
           where: { templateId_userId: { templateId, userId } },
         }),
-      create: (tx, userId) =>
-        tx.templateCollaborator.create({ data: { templateId, userId } }),
+      create: (tx, userId, invitedEmail) =>
+        tx.templateCollaborator.create({
+          data: { templateId, userId, invitedEmail },
+        }),
     });
   }
 

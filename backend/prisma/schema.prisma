@@ -162,10 +162,13 @@ enum ListShareStatus {
 }
 
 model ListShare {
-  id          String          @id @default(uuid())
-  status      ListShareStatus @default(pending)
-  invitedAt   DateTime        @default(now())
-  respondedAt DateTime?
+  id           String          @id @default(uuid())
+  status       ListShareStatus @default(pending)
+  // The address the Owner typed. The Owner's view shows this, never the
+  // invitee's current email, which would prove the account exists (Rule 4).
+  invitedEmail String
+  invitedAt    DateTime        @default(now())
+  respondedAt  DateTime?
 
   listId String
   list   List   @relation(fields: [listId], references: [id], onDelete: Cascade)
@@ -321,10 +324,12 @@ model ListTemplate {
 // business-rules.md Rule 14.
 
 model TemplateCollaborator {
-  id          String          @id @default(uuid())
-  status      ListShareStatus @default(pending)
-  addedAt     DateTime        @default(now())
-  respondedAt DateTime?
+  id           String          @id @default(uuid())
+  status       ListShareStatus @default(pending)
+  // As on ListShare.
+  invitedEmail String
+  addedAt      DateTime        @default(now())
+  respondedAt  DateTime?
 
   templateId String
   template   ListTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)

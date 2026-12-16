@@ -221,7 +221,6 @@ export class ListsService {
   async invitationsByListIds(listIds: string[]) {
     const shares = await this.prisma.listShare.findMany({
       where: { listId: { in: listIds }, status: { in: INVITATION_STATUSES } },
-      include: { user: { select: { email: true } } },
       orderBy: { invitedAt: 'asc' },
     });
 

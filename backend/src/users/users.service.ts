@@ -72,6 +72,10 @@ export class UsersService {
     }
 
     const byEmail = await this.prisma.user.findUnique({ where: { email } });
+    // A concurrent first request of this same login created it just now.
+    if (byEmail?.identitySub === identitySub) {
+      return byEmail;
+    }
     if (byEmail?.identitySub) {
       throw new ConflictException(
         'This email address is already linked to another account',
@@ -95,19 +99,80 @@ export class UsersService {
         data: { email, name, image },
       });
     } catch (error) {
-      if (
+      if (!(
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
-      ) {
-        // The new address already belongs to another row (an invitation's
-        // stub, say). Keep the old one rather than merge two people.
-        this.logger.warn(
-          `User ${user.id} changed email to one another row holds; kept the old email`,
-        );
-        return this.prisma.user.update({
-          where: { id: user.id },
-          data: { name, image },
+      )) {
+        throw error;
+      }
+    }
+
+    const merged = await this.absorbStub(user.id, { email, name, image });
+    if (merged) {
+      return merged;
+    }
+    // The new address belongs to someone's account. Keep the old one rather
+    // than merge two people.
+    this.logger.warn(
+      `User ${user.id} changed email to one another account holds; kept the old email`,
+    );
+    return this.prisma.user.update({
+      where: { id: user.id },
+      data: { name, image },
+    });
+  }
+
+  // The row holding the new address is an unclaimed stub (ADR-019): its
+  // invitations were meant for whoever signs in with that address, so they
+  // move to this User and the stub goes, all in one transaction. Entries on
+  // something this User owns or already has an entry for are dropped. Returns
+  // null, changing nothing, when that row is an account: signed in, or holding
+  // anything beyond invitations (a List, a comment; the RESTRICT foreign
+  // keys refuse the delete).
+  private async absorbStub(
+    userId: string,
+    profile: Pick<Identity, 'email' | 'name' | 'image'>,
+  ): Promise<User | null> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // Locked so a first sign-in cannot claim the stub mid-merge.
+        const [stub] = await tx.$queryRaw<
+          Pick<User, 'id' | 'identitySub'>[]
+        >`SELECT id, "identitySub" FROM "users" WHERE email = ${profile.email} FOR UPDATE`;
+        if (!stub || stub.identitySub) {
+          return null;
+        }
+
+        await tx.listShare.updateMany({
+          where: {
+            userId: stub.id,
+            list: { ownerId: { not: userId }, shares: { none: { userId } } },
+          },
+          data: { userId },
         });
+        await tx.templateCollaborator.updateMany({
+          where: {
+            userId: stub.id,
+            template: {
+              ownerId: { not: userId },
+              templateCollaborators: { none: { userId } },
+            },
+          },
+          data: { userId },
+        });
+        await tx.listShare.deleteMany({ where: { userId: stub.id } });
+        await tx.templateCollaborator.deleteMany({
+          where: { userId: stub.id },
+        });
+        await tx.user.delete({ where: { id: stub.id } });
+        return tx.user.update({ where: { id: userId }, data: profile });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        return null;
       }
       throw error;
     }

@@ -22,7 +22,12 @@ Fields:
   ADR-019 migration nulled every value, since rows created by the hub search held a hub id that could
   not be told apart from a real `sub`; each person reattaches on their next request)
 - `email` (unique, stored trimmed and lower-cased, enforced by a CHECK constraint, and compared that
-  way everywhere), `name`, `image` (refreshed from the session on every request)
+  way everywhere), `name`, `image` (refreshed from the session on every request). When a signed-in
+  User's login email changes to an address a stub holds, one transaction moves the stub's ListShares
+  and TemplateCollaborators to the User and deletes the stub. Entries on a List or template the User
+  owns or already has an entry for are dropped. If that row is signed in, or holds anything beyond
+  invitations (a List, a comment: a migrated account nobody has reclaimed yet), nothing merges and
+  the User keeps the old email.
 - `locale` (enum: en/ru/uk/es, default `en`)
 - `theme` (enum: light/dark/system, default `light` — light/dark mode only)
 - `palette` (enum: classic/rose/indigo/ocean/forest/olive/honey/clay/coral/violet/graphite/paper,
@@ -128,6 +133,7 @@ Responsibilities:
 
 Fields:
 - `id`, `addedAt` (when invited), `respondedAt` (nullable)
+- `invitedEmail`: as on ListShare
 - `status` (the ListShare enum: `pending` / `accepted` / `declined`). Rows that existed before
   ADR-019 were migrated to `accepted`.
 - `templateId` (→ ListTemplate), `userId` (→ User)
@@ -170,6 +176,10 @@ Responsibilities:
 
 Fields:
 - `id`, `status` (enum: `pending` / `accepted` / `declined`), `invitedAt`, `respondedAt` (nullable)
+- `invitedEmail`: the normalized address the Owner typed, set once and never refreshed. The Owner's
+  invitation list shows this, not the invitee's current `User.email`, because an address that
+  changed after the invite would prove the account exists (Rule 4). An Occurrence's ListShare copies
+  it from the TemplateCollaborator. Rows from before ADR-019 took the invitee's email at migration.
 - `listId` (→ List), `userId` (→ User, the invitee)
 
 Relationships:

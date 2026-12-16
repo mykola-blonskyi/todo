@@ -125,7 +125,7 @@ describe('me query (GraphQL)', () => {
         data: { title: 'Groceries', ownerId: owner.id },
       });
       await testDb.listShare.create({
-        data: { listId: list.id, userId: stub.id },
+        data: { listId: list.id, userId: stub.id, invitedEmail: stub.email },
       });
       const template = await testDb.listTemplate.create({
         data: {
@@ -136,7 +136,11 @@ describe('me query (GraphQL)', () => {
         },
       });
       await testDb.templateCollaborator.create({
-        data: { templateId: template.id, userId: stub.id },
+        data: {
+          templateId: template.id,
+          userId: stub.id,
+          invitedEmail: stub.email,
+        },
       });
       return stub;
     }
@@ -218,22 +222,96 @@ describe('me query (GraphQL)', () => {
       },
     );
 
-    it('keeps the old email when the new one already belongs to another row', async () => {
+    it.each([
+      ['a signed-in account', { identitySub: 'login-sub-2' }],
+      ['an unclaimed account that owns a List', { identitySub: null }],
+    ])(
+      'keeps the old email when the new one belongs to %s',
+      async (_label, { identitySub }) => {
+        const user = await testDb.user.create({
+          data: { identitySub: 'login-sub-1', email: 'old@example.com' },
+        });
+        const other = await testDb.user.create({
+          data: { identitySub, email: 'new@example.com' },
+        });
+        await testDb.list.create({
+          data: { title: 'Theirs', ownerId: other.id },
+        });
+
+        const body = await meQuery({
+          'x-user-id': 'login-sub-1',
+          'x-user-email': 'new@example.com',
+        });
+
+        expect(body.errors).toBeUndefined();
+        expect(body.data?.me).toMatchObject({
+          id: user.id,
+          email: 'old@example.com',
+        });
+        expect(
+          await testDb.user.findUniqueOrThrow({ where: { id: other.id } }),
+        ).toMatchObject({ identitySub, email: 'new@example.com' });
+      },
+    );
+
+    it("takes over an unclaimed stub's invitations when the login email changes to its address", async () => {
+      const stub = await stubWithInvitations();
       const user = await testDb.user.create({
         data: { identitySub: 'login-sub-1', email: 'old@example.com' },
       });
-      await testDb.user.create({ data: { email: 'new@example.com' } });
+      const own = await testDb.list.create({
+        data: { title: 'Mine', ownerId: user.id },
+      });
+      const owner = await testDb.user.findUniqueOrThrow({
+        where: { email: 'owner@example.com' },
+      });
+      const both = await testDb.list.create({
+        data: { title: 'Both', ownerId: owner.id },
+      });
+      await testDb.listShare.createMany({
+        data: [
+          { listId: own.id, userId: stub.id, invitedEmail: stub.email },
+          { listId: both.id, userId: stub.id, invitedEmail: stub.email },
+          {
+            listId: both.id,
+            userId: user.id,
+            invitedEmail: user.email,
+            status: 'accepted',
+          },
+        ],
+      });
 
       const body = await meQuery({
         'x-user-id': 'login-sub-1',
-        'x-user-email': 'new@example.com',
+        'x-user-email': 'Shared@example.com',
       });
 
       expect(body.errors).toBeUndefined();
       expect(body.data?.me).toMatchObject({
         id: user.id,
-        email: 'old@example.com',
+        email: 'shared@example.com',
       });
+      expect(await testDb.user.findUnique({ where: { id: stub.id } })).toBe(
+        null,
+      );
+      const row = await testDb.user.findUniqueOrThrow({
+        where: { id: user.id },
+        include: {
+          listShares: { include: { list: true } },
+          templateCollaborations: { include: { template: true } },
+        },
+      });
+      expect(
+        row.listShares
+          .map((share) => [share.list.title, share.status, share.invitedEmail])
+          .sort(),
+      ).toEqual([
+        ['Both', 'accepted', 'old@example.com'],
+        ['Groceries', 'pending', 'shared@example.com'],
+      ]);
+      expect(
+        row.templateCollaborations.map((entry) => entry.template.title),
+      ).toEqual(['Chores']);
     });
 
     it('still creates a row normally when nothing pre-exists for that email', async () => {

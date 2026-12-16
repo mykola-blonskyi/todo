@@ -100,7 +100,8 @@ _Avoid_: Share candidate, member search (the hub-backed people search ADR-019 re
 ### Stub
 
 A `User` row with no `identitySub`, created when an Owner invites an address nobody has signed in
-with. The first sign-in with that address claims it and inherits its invitations. Indistinguishable
+with. The first sign-in with that address claims it and inherits its invitations, as does a
+signed-in User whose login email changes to that address. Indistinguishable
 from a registered User in anything the Owner can see.
 
 ---

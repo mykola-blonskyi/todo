@@ -225,6 +225,32 @@ describe('List Sharing (GraphQL)', () => {
       },
     );
 
+    it.each(Object.keys(TARGETS) as Target[])(
+      'keeps showing the typed address after the invitee changes their login email (%s)',
+      async (target) => {
+        const owner = asUser('owner-1', 'owner@example.com');
+        const id = await createTarget(owner, target);
+        const me = '{ me { email } }';
+        await graphql(me, asUser('carol-sub', 'carol@example.com'));
+        const { invitation } = await inviteTo(
+          owner,
+          target,
+          id,
+          'Carol@example.com',
+        );
+
+        const changed = await graphql<{ me: { email: string } }>(
+          me,
+          asUser('carol-sub', 'carol.new@example.com'),
+        );
+
+        expect(changed.data?.me.email).toBe('carol.new@example.com');
+        expect(await invitationsOf(owner, target, id)).toEqual([
+          { ...invitation, email: 'carol@example.com' },
+        ]);
+      },
+    );
+
     it('shows invitations to the List Owner only', async () => {
       const { owner, listId } = await getOwnerAndList();
       const collaborator = asUser('collaborator-1', 'collaborator@example.com');

@@ -41,22 +41,24 @@ INSERT INTO template_collaborators ... ('tc-1', 't-1', 'u-bob'), ('tc-2', 't-1',
  u-carol |             | carol@example.com |
  u-owner |             | owner@example.com | Owner
 
-  id  | userId  |  status  | respondedAt
-------+---------+----------+-------------
- tc-1 | u-bob   | accepted |
- tc-2 | u-carol | accepted |
+  id  | userId  |  status  |   invitedEmail
+------+---------+----------+-------------------
+ tc-1 | u-bob   | accepted | bob@example.com
+ tc-2 | u-carol | accepted | carol@example.com
 
- id  | userId  |  status          (list_shares untouched)
------+---------+----------
- s-1 | u-bob   | accepted
- s-2 | u-carol | pending
+ id  | userId  |  status  |   invitedEmail
+-----+---------+----------+-------------------
+ s-1 | u-bob   | accepted | bob@example.com
+ s-2 | u-carol | pending  | carol@example.com
 
 template_collaborators.status default: 'pending'::"ListShareStatus"
 users_email_normalized: CHECK ((email = lower(btrim(email))))
 ```
 
 Every identitySub is null, every email is lower-cased and trimmed, and existing template
-collaborators are `accepted` while new ones default to `pending`.
+collaborators are `accepted` while new ones default to `pending`. `invitedEmail` on both tables is
+backfilled from the normalized `users.email` (`bob@example.com`, not `  Bob@Example.COM `) and is
+`NOT NULL`.
 
 ## Result: `dupcase`
 
@@ -72,8 +74,26 @@ the migration runs in one transaction. Prisma records the migration as failed, s
 the rows by hand, run `prisma migrate resolve --rolled-back 20261216120000_sharing_by_email` before
 deploying again.
 
+## Re-run after the review fixes
+
+Same day, same setup, after `invitedEmail` joined the migration. The row tables above are from
+this run. One difference in setup: the current `schema.prisma` replaced `git show HEAD:...`, since HEAD
+now contains this migration. `dupcase` failed exactly as before and added no `invitedEmail` column.
+
+The same instance reproduced the cross-invite deadlock. In two sessions, each locked its own
+`users` row, waited a second, then inserted a `list_shares` row pointing at the other session's
+user:
+
+```
+FOR UPDATE         ->  ERROR: deadlock detected
+FOR NO KEY UPDATE  ->  both inserts succeed
+```
+
+With `FOR NO KEY UPDATE` held on a row, a second `FOR NO KEY UPDATE` on that row still waited, and
+hit `lock_timeout` at 500ms. Per-sender counts stay serialized.
+
 ## Drift
 
 `prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma`
-prints `-- This is an empty migration.` The CHECK constraint is not expressible in Prisma, so the
-diff cannot see it either way.
+prints `-- This is an empty migration.` (re-run: `No difference detected.`) The CHECK constraint is
+not expressible in Prisma, so the diff cannot see it either way.
