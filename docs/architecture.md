@@ -89,8 +89,10 @@ External systems:
   deferred dependency (ADR-016, `docs/TODO.md`) — it has no login-side equivalent yet, and now
   depends on the user separately holding a live hub session, which conversion to login no longer
   guarantees.
-- **Google OAuth (Calendar scope)** — separate consent flow from hub login, reusing the hub's
-  existing OAuth Client with an additional registered redirect URI — see [ADR-004](decisions.md).
+- **Google OAuth (Calendar scope)** — separate consent flow from sign-in, on todolist's own Google
+  Cloud project and OAuth client (ADR-019). New connections stay closed until Google verifies the
+  project (business-rules.md Rule 33); the owner's steps are in
+  [google-verification.md](google-verification.md).
 - **Google Calendar API** — one-way event push/delete per user, triggered manually, never read from.
 - **Coolify** — self-hosted PaaS, same VPS as the hub: Docker container orchestration, Traefik
   reverse proxy, SSL, deploy webhooks.
