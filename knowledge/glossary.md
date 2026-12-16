@@ -7,8 +7,8 @@
 The existing application at `blonskyi.dev` (repo: `my-projects`). Owns the project directory. Prior
 to ADR-016 it also owned Google login, the `.blonskyi.dev` session cookie, and per-project access
 control for every subdomain, including todolist; that responsibility now belongs to **login**
-(below). The hub is still called for exactly one thing — the `/api/auth/project-members` search
-(see `docs/TODO.md`'s deferred-dependency entry).
+(below). todolist no longer calls the hub at all; the only thing left is a link back to it in the
+app's header.
 
 ---
 
@@ -83,7 +83,25 @@ re-share it.
 The invitation/membership record connecting a List to a User the owner has invited. Has a status:
 `pending` (invited, not yet responded), `accepted` (the user is now a Collaborator), or `declined`
 (the user rejected the invite). Only the List's owner may create a ListShare; only the invited User
-may move it from `pending` to `accepted`/`declined`.
+may move it from `pending` to `accepted`/`declined`. A declined ListShare is final for that List.
+
+---
+
+### Invitation
+
+What an Owner creates by typing an exact email address into a List or a ListTemplate: a `pending`
+ListShare or TemplateCollaborator. The address need not be registered; the invitation waits on a
+**Stub** until someone signs in with it. The Owner sees the address alone until the invitee
+accepts. At most 20 are created per User per rolling 24 hours.
+_Avoid_: Share candidate, member search (the hub-backed people search ADR-019 removed)
+
+---
+
+### Stub
+
+A `User` row with no `identitySub`, created when an Owner invites an address nobody has signed in
+with. The first sign-in with that address claims it and inherits its invitations. Indistinguishable
+from a registered User in anything the Owner can see.
 
 ---
 
@@ -110,7 +128,7 @@ A reusable, editable recipe, owned by one User, that spawns a brand-new List eve
 recurrence rule fires: a fixed checklist of Task titles, a recurrence rule (daily / weekly on chosen
 weekdays / monthly on a chosen day / every N days, the last of which fires in **Streaks** — see
 below), a timezone anchoring what "day" means for it, an `active`/`paused` status, and a set of
-default Collaborators auto-shared onto every List it spawns. Editing a ListTemplate only affects its
+default Collaborators who, once they accept, are auto-shared onto every List it spawns. Editing a ListTemplate only affects its
 future Occurrences — Lists it already spawned are untouched. Distinct from a **List** itself — a
 ListTemplate never holds Tasks directly, it only produces Lists.
 _Avoid_: Recurring List (conflates the template with the Lists it produces — they're different
