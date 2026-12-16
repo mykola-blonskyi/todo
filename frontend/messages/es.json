@@ -538,7 +538,7 @@
     "commentLength": "Un comentario puede tener como máximo {count} caracteres. Acórtalo e inténtalo de nuevo.",
     "tasksPerList": "Esta lista tiene {count} tareas, el máximo permitido. Elimina una para añadir otra.",
     "checklistEntries": "Una plantilla puede tener como máximo {count} tareas. Quita algunas e inténtalo de nuevo.",
-    "listsPerUser": "Tienes {count} listas, el máximo permitido, contando las archivadas. Elimina una para crear otra.",
+    "listsPerUser": "Tienes {count} listas, el máximo permitido. Las archivadas no cuentan. Elimina una para crear otra.",
     "templatesPerUser": "Tienes {count} plantillas, el máximo permitido. Elimina una para crear otra.",
     "requestsPerMinute": "Demasiados cambios en poco tiempo. Espera un minuto e inténtalo de nuevo."
   }

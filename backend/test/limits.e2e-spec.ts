@@ -313,13 +313,19 @@ describe('Rule 30 limits and request hardening', () => {
       expectLimit(await createTask(list.id), 'tasksPerList');
     });
 
-    it('listsPerUser, archived Lists included', async () => {
+    it('listsPerUser, archived Lists not counted', async () => {
       const owner = await seedOwner();
       await testDb.list.createMany({
         data: Array.from({ length: LIMITS.listsPerUser - 1 }, (_, i) => ({
           ownerId: owner.id,
           title: `List ${i}`,
-          archivedAt: i % 2 ? new Date() : null,
+        })),
+      });
+      await testDb.list.createMany({
+        data: Array.from({ length: 5 }, (_, i) => ({
+          ownerId: owner.id,
+          title: `Archived ${i}`,
+          archivedAt: new Date(),
         })),
       });
       const createList = () =>
@@ -569,6 +575,13 @@ describe('Rule 30 limits and request hardening', () => {
       data: Array.from({ length: LIMITS.listsPerUser }, (_, i) => ({
         ownerId: full.id,
         title: `List ${i}`,
+      })),
+    });
+    await testDb.list.createMany({
+      data: Array.from({ length: LIMITS.listsPerUser }, (_, i) => ({
+        ownerId: other.id,
+        title: `Archived ${i}`,
+        archivedAt: new Date(),
       })),
     });
     const skipped = await seedTemplate(full.id, ['Vacuum']);
