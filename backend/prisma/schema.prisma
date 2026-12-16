@@ -14,7 +14,10 @@ datasource db {
 // Local shadow of a login-identified person - identitySub is the login IdP's
 // `sub` claim, the join key back to login.blonskyi.dev, not a real FK
 // (separate database, ADR-002; see docs/decisions.md for the login OIDC
-// conversion ADR).
+// conversion ADR). A null identitySub is a stub an invitation created for an
+// address nobody has signed in with yet; the first sign-in with that address
+// claims it (ADR-019). email is stored trimmed and lower-cased, which a CHECK
+// constraint in the migration enforces.
 
 enum UserLocale {
   en
@@ -64,7 +67,7 @@ enum UserLayout {
 
 model User {
   id          String      @id @default(uuid())
-  identitySub String      @unique
+  identitySub String?     @unique
   email       String      @unique
   name        String?
   image       String?
@@ -83,6 +86,7 @@ model User {
   templateCollaborations   TemplateCollaborator[]
   ownedCategories          Category[]
   categoryAssignments      ListCategoryAssignment[]
+  invitationSends          InvitationSend[]
 
   @@map("users")
 }
@@ -110,7 +114,7 @@ model List {
 
   // View-level only (business-rules.md Rule 28) - nothing cascades, and no
   // CalendarSync row or Google Calendar event is touched.
-  archivedAt DateTime?
+  archivedAt   DateTime?
   // Never cleared once set: that is what makes a restore permanent.
   unarchivedAt DateTime?
 
@@ -120,11 +124,11 @@ model List {
   calendarSyncs       CalendarSync[]
   categoryAssignments ListCategoryAssignment[]
 
-  @@map("lists")
   // myLists is ownerId + createdAt desc; the archive cron filters on
   // templateId and the two archive timestamps.
   @@index([ownerId, createdAt])
   @@index([templateId, archivedAt, unarchivedAt])
+  @@map("lists")
 }
 
 // ─── Task ────────────────────────────────────────────────────────────────────
@@ -143,8 +147,8 @@ model Task {
 
   comments Comment[] @relation("TaskComments")
 
-  @@map("tasks")
   @@index([listId])
+  @@map("tasks")
 }
 
 // ─── ListShare ───────────────────────────────────────────────────────────────
@@ -170,10 +174,10 @@ model ListShare {
   user   User   @relation(fields: [userId], references: [id])
 
   @@unique([listId, userId])
-  @@map("list_shares")
   // pendingInvites filters by userId; the composite unique starts with
   // listId, so it cannot serve a userId-only lookup.
   @@index([userId, status])
+  @@map("list_shares")
 }
 
 // ─── Comment ─────────────────────────────────────────────────────────────────
@@ -194,9 +198,9 @@ model Comment {
   listId String?
   list   List?   @relation("ListComments", fields: [listId], references: [id], onDelete: Cascade)
 
-  @@map("comments")
   @@index([listId])
   @@index([taskId])
+  @@map("comments")
 }
 
 // ─── CalendarSync ────────────────────────────────────────────────────────────
@@ -218,10 +222,10 @@ model CalendarSync {
   list   List   @relation(fields: [listId], references: [id], onDelete: Cascade)
 
   @@unique([userId, listId])
-  @@map("calendar_syncs")
   // deleteCalendarEventsForList looks up by listId alone, which the
   // (userId, listId) unique cannot serve.
   @@index([listId])
+  @@map("calendar_syncs")
 }
 
 // ─── GoogleCalendarConnection ────────────────────────────────────────────────
@@ -306,18 +310,21 @@ model ListTemplate {
   templateCollaborators TemplateCollaborator[]
   spawnedLists          List[]
 
-  @@map("list_templates")
   @@index([ownerId])
   @@index([status])
+  @@map("list_templates")
 }
 
 // ─── TemplateCollaborator ────────────────────────────────────────────────────
-// A ListTemplate's default-Collaborator set, auto-shared as accepted on every
-// spawned List - see business-rules.md Rule 14.
+// A ListTemplate's default-Collaborator set. Invited like a ListShare (Rule 4);
+// once accepted, every spawned List shares with them as accepted - see
+// business-rules.md Rule 14.
 
 model TemplateCollaborator {
-  id      String   @id @default(uuid())
-  addedAt DateTime @default(now())
+  id          String          @id @default(uuid())
+  status      ListShareStatus @default(pending)
+  addedAt     DateTime        @default(now())
+  respondedAt DateTime?
 
   templateId String
   template   ListTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
@@ -326,7 +333,25 @@ model TemplateCollaborator {
   user   User   @relation(fields: [userId], references: [id])
 
   @@unique([templateId, userId])
+  // pendingTemplateInvites filters by userId, as list_shares does.
+  @@index([userId, status])
   @@map("template_collaborators")
+}
+
+// ─── InvitationSend ──────────────────────────────────────────────────────────
+// Append-only: one row per newly created invitation, List or ListTemplate.
+// business-rules.md Rule 30's 20-per-24h limit counts these rows, so removing
+// an invitation does not refund its slot.
+
+model InvitationSend {
+  id     String   @id @default(uuid())
+  sentAt DateTime @default(now())
+
+  senderId String
+  sender   User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([senderId, sentAt])
+  @@map("invitation_sends")
 }
 
 // ─── Category ────────────────────────────────────────────────────────────────
@@ -368,7 +393,7 @@ model ListCategoryAssignment {
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@unique([userId, listId])
-  @@map("list_category_assignments")
   @@index([categoryId])
   @@index([listId])
+  @@map("list_category_assignments")
 }

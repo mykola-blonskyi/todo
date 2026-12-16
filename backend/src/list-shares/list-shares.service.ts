@@ -1,70 +1,31 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ListsService } from '../lists/lists.service';
-import { UsersService } from '../users/users.service';
-import { ListShareStatus } from '@prisma/client';
-import { ShareCandidateInput } from './share-candidate.input';
-import { HubClientService } from '../hub/hub-client.service';
+import { ListShareStatus, User } from '@prisma/client';
 import { CalendarSyncService } from '../google-calendar/calendar-sync.service';
+import {
+  inviteByEmail,
+  requireAwaitingAnswer,
+  requireNotFinal,
+} from './invitation';
 
 @Injectable()
 export class ListSharesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly listsService: ListsService,
-    private readonly usersService: UsersService,
-    private readonly hubClientService: HubClientService,
     private readonly calendarSyncService: CalendarSyncService,
   ) {}
 
-  async searchShareCandidates(
-    ownerId: string,
-    listId: string,
-    q: string,
-    sessionCookie: string,
-  ) {
-    await this.listsService.requireOwned(ownerId, listId);
-    return this.hubClientService.searchProjectMembers(q, sessionCookie);
-  }
+  async invite(owner: User, listId: string, email: string) {
+    await this.listsService.requireOwned(owner.id, listId);
 
-  async invite(
-    ownerId: string,
-    listId: string,
-    candidate: ShareCandidateInput,
-    sessionCookie: string,
-  ) {
-    await this.listsService.requireOwned(ownerId, listId);
-
-    const member = await this.hubClientService.requireProjectMember(
-      candidate,
-      sessionCookie,
-    );
-
-    const invitee = await this.usersService.findOrCreateCandidate({
-      hubUserId: member.hubUserId,
-      email: member.email,
-      name: member.name ?? undefined,
-      image: member.image ?? undefined,
-    });
-
-    const existing = await this.prisma.listShare.findUnique({
-      where: {
-        listId_userId: { listId, userId: invitee.id },
-      },
-    });
-
-    if (existing?.status === ListShareStatus.accepted) {
-      return existing;
-    }
-
-    return this.prisma.listShare.upsert({
-      where: { listId_userId: { listId, userId: invitee.id } },
-      update: { status: ListShareStatus.pending, respondedAt: null },
-      create: { listId, userId: invitee.id, status: ListShareStatus.pending },
+    return inviteByEmail(this.prisma, owner, email, {
+      find: (userId) =>
+        this.prisma.listShare.findUnique({
+          where: { listId_userId: { listId, userId } },
+        }),
+      create: (tx, userId) => tx.listShare.create({ data: { listId, userId } }),
     });
   }
 
@@ -111,6 +72,7 @@ export class ListSharesService {
     if (!listShare) {
       throw new NotFoundException('Collaborator not found');
     }
+    requireNotFinal(listShare.status);
 
     await this.prisma.listShare.delete({
       where: { listId_userId: { userId: targetUserId, listId } },
@@ -135,7 +97,9 @@ export class ListSharesService {
       },
     });
 
-    if (!listShare) {
+    // Only a Collaborator leaves; a pending invitee declines, and a declined
+    // row stays on record (Rule 4).
+    if (listShare?.status !== ListShareStatus.accepted) {
       throw new NotFoundException('Not a collaborator on this list');
     }
 
@@ -160,9 +124,6 @@ export class ListSharesService {
     if (listShare?.userId !== userId) {
       throw new NotFoundException('Invite not found');
     }
-
-    if (listShare.status !== ListShareStatus.pending) {
-      throw new ConflictException('Invitation already accepted or declined');
-    }
+    requireAwaitingAnswer(listShare.status);
   }
 }

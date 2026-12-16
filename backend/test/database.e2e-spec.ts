@@ -27,6 +27,15 @@ describe('Prisma schema + Postgres connection', () => {
     ).rejects.toThrow();
   });
 
+  it.each(['Owner@example.com', ' owner@example.com'])(
+    'refuses an email that is not trimmed and lower-cased (%j)',
+    async (email) => {
+      await expect(testDb.user.create({ data: { email } })).rejects.toThrow(
+        'users_email_normalized',
+      );
+    },
+  );
+
   it('cascades List deletion to its Tasks', async () => {
     const user = await testDb.user.create({
       data: { identitySub: 'hub-1', email: 'owner@example.com' },

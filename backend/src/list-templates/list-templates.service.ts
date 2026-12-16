@@ -4,11 +4,41 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { UsersService } from '../users/users.service';
-import { HubClientService } from '../hub/hub-client.service';
-import { ListTemplateRecurrenceType, ListTemplateStatus } from '@prisma/client';
-import type { ShareCandidateInput } from '../list-shares/share-candidate.input';
+import {
+  ListShareStatus,
+  ListTemplateRecurrenceType,
+  ListTemplateStatus,
+  User,
+} from '@prisma/client';
 import { validateRecurrence } from './validate-recurrence';
+import {
+  INVITATION_STATUSES,
+  inviteByEmail,
+  requireAwaitingAnswer,
+  requireNotFinal,
+  toInvitation,
+} from '../list-shares/invitation';
+import { Invitation } from '../list-shares/invitation.model';
+
+const TEMPLATE_SUMMARY = {
+  template: { select: { id: true, title: true } },
+} as const;
+
+function toTemplateInvite(row: {
+  id: string;
+  status: ListShareStatus;
+  addedAt: Date;
+  respondedAt: Date | null;
+  template: { id: string; title: string };
+}) {
+  return {
+    id: row.id,
+    status: row.status,
+    invitedAt: row.addedAt,
+    respondedAt: row.respondedAt,
+    template: row.template,
+  };
+}
 
 interface ListTemplateInput {
   title: string;
@@ -38,21 +68,7 @@ interface ListTemplateUpdate {
 
 @Injectable()
 export class ListTemplatesService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly usersService: UsersService,
-    private readonly hubClientService: HubClientService,
-  ) {}
-
-  async searchTemplateCandidates(
-    ownerId: string,
-    templateId: string,
-    q: string,
-    sessionCookie: string,
-  ) {
-    await this.requireOwned(ownerId, templateId);
-    return this.hubClientService.searchProjectMembers(q, sessionCookie);
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   myListTemplates(ownerId: string) {
     return this.prisma.listTemplate.findMany({
@@ -181,7 +197,10 @@ export class ListTemplatesService {
   // fan-out, grouped back into a Map.
   async templateCollaboratorsByTemplateIds(templateIds: string[]) {
     const rows = await this.prisma.templateCollaborator.findMany({
-      where: { templateId: { in: templateIds } },
+      where: {
+        templateId: { in: templateIds },
+        status: ListShareStatus.accepted,
+      },
       include: { user: true },
     });
 
@@ -197,37 +216,71 @@ export class ListTemplatesService {
     return byTemplateId;
   }
 
-  async addTemplateCollaborator(
-    ownerId: string,
-    templateId: string,
-    candidate: ShareCandidateInput,
-    sessionCookie: string,
+  // For the invitationsByTemplateId DataLoader - what the Owner sees of
+  // everyone who has not accepted (Rule 4).
+  async invitationsByTemplateIds(templateIds: string[]) {
+    const rows = await this.prisma.templateCollaborator.findMany({
+      where: {
+        templateId: { in: templateIds },
+        status: { in: INVITATION_STATUSES },
+      },
+      include: { user: { select: { email: true } } },
+      orderBy: { addedAt: 'asc' },
+    });
+
+    const byTemplateId = new Map<string, Invitation[]>();
+    for (const row of rows) {
+      const existing = byTemplateId.get(row.templateId);
+      if (existing) {
+        existing.push(toInvitation(row));
+      } else {
+        byTemplateId.set(row.templateId, [toInvitation(row)]);
+      }
+    }
+    return byTemplateId;
+  }
+
+  async invite(owner: User, templateId: string, email: string) {
+    await this.requireOwned(owner.id, templateId);
+
+    return inviteByEmail(this.prisma, owner, email, {
+      find: (userId) =>
+        this.prisma.templateCollaborator.findUnique({
+          where: { templateId_userId: { templateId, userId } },
+        }),
+      create: (tx, userId) =>
+        tx.templateCollaborator.create({ data: { templateId, userId } }),
+    });
+  }
+
+  async pendingTemplateInvites(userId: string) {
+    const rows = await this.prisma.templateCollaborator.findMany({
+      where: { userId, status: ListShareStatus.pending },
+      include: TEMPLATE_SUMMARY,
+    });
+    return rows.map(toTemplateInvite);
+  }
+
+  async answerTemplateInvite(
+    userId: string,
+    inviteId: string,
+    status: typeof ListShareStatus.accepted | typeof ListShareStatus.declined,
   ) {
-    await this.requireOwned(ownerId, templateId);
+    const row = await this.prisma.templateCollaborator.findUnique({
+      where: { id: inviteId },
+    });
+    if (row?.userId !== userId) {
+      throw new NotFoundException('Invite not found');
+    }
+    requireAwaitingAnswer(row.status);
 
-    const member = await this.hubClientService.requireProjectMember(
-      candidate,
-      sessionCookie,
+    return toTemplateInvite(
+      await this.prisma.templateCollaborator.update({
+        where: { id: inviteId },
+        data: { status, respondedAt: new Date() },
+        include: TEMPLATE_SUMMARY,
+      }),
     );
-
-    const collaborator = await this.usersService.findOrCreateCandidate({
-      hubUserId: member.hubUserId,
-      email: member.email,
-      name: member.name ?? undefined,
-      image: member.image ?? undefined,
-    });
-
-    // No status to update on a re-add (unlike ListShare's pending/accepted/
-    // declined) - a TemplateCollaborator is just membership, so a no-op
-    // update makes this idempotent rather than throwing on the unique
-    // constraint for an already-added User.
-    await this.prisma.templateCollaborator.upsert({
-      where: { templateId_userId: { templateId, userId: collaborator.id } },
-      create: { templateId, userId: collaborator.id },
-      update: {},
-    });
-
-    return collaborator;
   }
 
   async removeTemplateCollaborator(
@@ -243,6 +296,7 @@ export class ListTemplatesService {
     if (!row) {
       throw new NotFoundException('Template collaborator not found');
     }
+    requireNotFinal(row.status);
 
     await this.prisma.templateCollaborator.delete({
       where: { templateId_userId: { templateId, userId: targetUserId } },

@@ -4,16 +4,11 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { testDb } from './setup/db';
-import { stubHubProjectMembers } from './setup/hub';
 
 interface GraphQLResponse<T> {
   data: T | null;
   errors?: { extensions: { code: string } }[];
 }
-
-const HUB_MEMBERS = [
-  { hubUserId: 'hub-2', email: 'collab@example.com', name: 'Collab' },
-];
 
 describe('Occurrence spawning (GraphQL)', () => {
   let app: INestApplication<App>;
@@ -25,7 +20,6 @@ describe('Occurrence spawning (GraphQL)', () => {
 
     app = moduleFixture.createNestApplication();
     await app.init();
-    stubHubProjectMembers(HUB_MEMBERS);
   });
 
   afterEach(async () => {
@@ -36,7 +30,6 @@ describe('Occurrence spawning (GraphQL)', () => {
     return {
       'x-user-id': identitySub,
       'x-user-email': email,
-      cookie: `authjs.session-token=${identitySub}-session`,
     };
   }
 
@@ -346,17 +339,53 @@ describe('Occurrence spawning (GraphQL)', () => {
       ]);
     });
 
-    it('gives every TemplateCollaborator an accepted ListShare on the spawned List', async () => {
-      const owner = asUser('hub-1', 'owner@example.com');
-      const id = await createListTemplate(owner, { recurrenceType: 'daily' });
-
-      const addCollaborator = await graphql<{
-        addTemplateCollaborator: { id: string };
-      }>(
-        `mutation { addTemplateCollaborator(templateId: "${id}", candidate: { hubUserId: "hub-2", email: "collab@example.com", name: "Collab" }) { id } }`,
+    // Rule 14: the invitee consents once, on the template.
+    async function inviteToTemplate(
+      owner: Record<string, string>,
+      templateId: string,
+      invitee: Record<string, string>,
+      answer?: 'acceptTemplateInvite' | 'declineTemplateInvite',
+    ) {
+      const invite = await graphql(
+        `mutation { inviteToTemplate(templateId: "${templateId}", email: "${invitee['x-user-email']}") { userId } }`,
         owner,
       );
-      expect(addCollaborator.errors).toBeUndefined();
+      expect(invite.errors).toBeUndefined();
+      if (!answer) {
+        return;
+      }
+
+      const pending = await graphql<{
+        pendingTemplateInvites: { id: string; template: { title: string } }[];
+      }>(
+        `
+          query {
+            pendingTemplateInvites {
+              id
+              template {
+                title
+              }
+            }
+          }
+        `,
+        invitee,
+      );
+      expect(
+        pending.data!.pendingTemplateInvites.map((invite) => invite.template),
+      ).toEqual([{ title: 'Weekly Cleaning' }]);
+      const answered = await graphql<Record<string, { status: string }>>(
+        `mutation { ${answer}(inviteId: "${pending.data!.pendingTemplateInvites[0].id}") { status } }`,
+        invitee,
+      );
+      expect(answered.errors).toBeUndefined();
+    }
+
+    it('shares an Occurrence spawned after acceptance with the TemplateCollaborator, as accepted', async () => {
+      const owner = asUser('hub-1', 'owner@example.com');
+      const collaborator = asUser('hub-2', 'collab@example.com');
+      const id = await createListTemplate(owner, { recurrenceType: 'daily' });
+
+      await inviteToTemplate(owner, id, collaborator, 'acceptTemplateInvite');
 
       const body = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
       const spawned = body.data!.spawnDueOccurrence!;
@@ -369,6 +398,29 @@ describe('Occurrence spawning (GraphQL)', () => {
       expect(listShare?.status).toBe('accepted');
       expect(listShare?.respondedAt).not.toBeNull();
     });
+
+    it.each([
+      ['pending', undefined],
+      ['declined', 'declineTemplateInvite'],
+    ] as const)(
+      'gives a %s TemplateCollaborator no ListShare',
+      async (_status, answer) => {
+        const owner = asUser('hub-1', 'owner@example.com');
+        const collaborator = asUser('hub-2', 'collab@example.com');
+        const id = await createListTemplate(owner, {
+          recurrenceType: 'daily',
+        });
+
+        await inviteToTemplate(owner, id, collaborator, answer);
+
+        const body = await spawn(owner, id, '2026-03-10T09:00:00.000Z');
+        const spawned = body.data!.spawnDueOccurrence!;
+
+        expect(
+          await testDb.listShare.count({ where: { listId: spawned.id } }),
+        ).toBe(0);
+      },
+    );
 
     it('auto-categorizes the spawned List for the owner when defaultCategoryId is set', async () => {
       const owner = asUser('hub-1', 'owner@example.com');
@@ -413,9 +465,11 @@ describe('Occurrence spawning (GraphQL)', () => {
         defaultCategoryId: categoryId,
       });
 
-      await graphql(
-        `mutation { addTemplateCollaborator(templateId: "${id}", candidate: { hubUserId: "hub-2", email: "collab@example.com", name: "Collab" }) { id } }`,
+      await inviteToTemplate(
         owner,
+        id,
+        asUser('hub-2', 'collab@example.com'),
+        'acceptTemplateInvite',
       );
 
       const body = await spawn(owner, id, '2026-03-10T09:00:00.000Z');

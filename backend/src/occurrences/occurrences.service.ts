@@ -13,6 +13,12 @@ type TemplateWithCollaborators = ListTemplate & {
   templateCollaborators: TemplateCollaborator[];
 };
 
+// Only someone who accepted the template invitation is shared with; pending
+// and declined get nothing (business-rules.md Rule 14).
+const ACCEPTED_COLLABORATORS = {
+  templateCollaborators: { where: { status: ListShareStatus.accepted } },
+} as const;
+
 @Injectable()
 export class OccurrencesService {
   private readonly logger = new Logger(OccurrencesService.name);
@@ -25,7 +31,7 @@ export class OccurrencesService {
   async spawnDueOccurrence(ownerId: string, templateId: string, now: Date) {
     const template = await this.prisma.listTemplate.findUnique({
       where: { id: templateId },
-      include: { templateCollaborators: true },
+      include: ACCEPTED_COLLABORATORS,
     });
     if (!template || template.ownerId !== ownerId) {
       throw new NotFoundException('ListTemplate not found');
@@ -42,7 +48,7 @@ export class OccurrencesService {
   async spawnAllDueOccurrences(now: Date) {
     const templates = await this.prisma.listTemplate.findMany({
       where: { status: ListTemplateStatus.active },
-      include: { templateCollaborators: true },
+      include: ACCEPTED_COLLABORATORS,
     });
 
     const spawned: List[] = [];

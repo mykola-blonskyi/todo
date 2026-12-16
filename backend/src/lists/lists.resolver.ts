@@ -45,6 +45,18 @@ export class ListsResolver {
   }
 
   @ResolveField()
+  async invitations(
+    @Parent() list: List,
+    @CurrentUser() identity: Identity,
+    @Loaders() loaders: GqlLoaders,
+  ) {
+    const user = await loaders.currentUser.load(identity.identitySub);
+    return list.ownerId === user.id
+      ? loaders.invitationsByListId.load(list.id)
+      : [];
+  }
+
+  @ResolveField()
   comments(@Parent() list: List, @Loaders() loaders: GqlLoaders) {
     return loaders.commentsByListId.load(list.id);
   }

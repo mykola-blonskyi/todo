@@ -21,7 +21,6 @@ import { ListSharesModule } from './list-shares/list-shares.module';
 import { ListTemplatesModule } from './list-templates/list-templates.module';
 import { ListTemplatesService } from './list-templates/list-templates.service';
 import { OccurrencesModule } from './occurrences/occurrences.module';
-import { HubModule } from './hub/hub.module';
 import { CommentsModule } from './comments/comments.module';
 import { CommentsService } from './comments/comments.service';
 import { GoogleCalendarModule } from './google-calendar/google-calendar.module';
@@ -39,6 +38,7 @@ import type { Request } from 'express';
 const STATUS_CODES: Record<number, string> = {
   404: 'NOT_FOUND',
   409: 'CONFLICT',
+  429: 'TOO_MANY_REQUESTS',
 };
 
 const PRISMA_CODES: Record<string, { code: string; message: string }> = {
@@ -142,7 +142,6 @@ const CLIENT_FAULT_CODES = new Set([
     ListSharesModule,
     ListTemplatesModule,
     OccurrencesModule,
-    HubModule,
     CommentsModule,
     GoogleCalendarModule,
     CategoriesModule,

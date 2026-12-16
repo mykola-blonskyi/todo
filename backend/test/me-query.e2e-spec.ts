@@ -109,14 +109,12 @@ describe('me query (GraphQL)', () => {
     expect(second.data?.me.name).toBe('Owner');
   });
 
-  // findOrCreateCandidate keys a share/template candidate's row by the hub's
-  // own id (TODO-54), not a login `sub`. Without reconciling on email, that
-  // person's first real sign-in matches no row, falls through to create, and
-  // dies on User.email's unique constraint (ADR-016).
-  describe('reconciling a pre-existing candidate row on first real sign-in', () => {
-    it('reattaches the existing row by email, preserving its id and associations', async () => {
-      const candidate = await testDb.user.create({
-        data: { identitySub: 'hub-user-7', email: 'shared@example.com' },
+  // An invitation to an address nobody has signed in with leaves a stub with
+  // no identitySub; the first sign-in with that address claims it (ADR-019).
+  describe('claiming an invitation stub on first sign-in', () => {
+    async function stubWithInvitations() {
+      const stub = await testDb.user.create({
+        data: { email: 'shared@example.com' },
       });
       const owner = await testDb.user.create({
         data: { identitySub: 'login-owner', email: 'owner@example.com' },
@@ -125,29 +123,115 @@ describe('me query (GraphQL)', () => {
         data: { title: 'Groceries', ownerId: owner.id },
       });
       await testDb.listShare.create({
-        data: { listId: list.id, userId: candidate.id },
+        data: { listId: list.id, userId: stub.id },
+      });
+      const template = await testDb.listTemplate.create({
+        data: {
+          title: 'Chores',
+          ownerId: owner.id,
+          recurrenceType: 'daily',
+          timezone: 'UTC',
+        },
+      });
+      await testDb.templateCollaborator.create({
+        data: { templateId: template.id, userId: stub.id },
+      });
+      return stub;
+    }
+
+    it.each(['shared@example.com', '  Shared@Example.COM '])(
+      'claims the stub for %j, keeping its List and template invitations',
+      async (headerEmail) => {
+        const stub = await stubWithInvitations();
+
+        const body = await meQuery({
+          'x-user-id': 'login-sub-7',
+          'x-user-email': headerEmail,
+          'x-user-name': 'Shared',
+        });
+
+        expect(body.errors).toBeUndefined();
+        expect(body.data?.me.id).toBe(stub.id);
+        expect(body.data?.me.email).toBe('shared@example.com');
+
+        const row = await testDb.user.findUniqueOrThrow({
+          where: { id: stub.id },
+          include: { listShares: true, templateCollaborations: true },
+        });
+        expect(row.identitySub).toBe('login-sub-7');
+        expect(row.name).toBe('Shared');
+        expect(row.listShares).toHaveLength(1);
+        expect(row.templateCollaborations).toHaveLength(1);
+        expect(await testDb.user.count()).toBe(2);
+      },
+    );
+
+    it('never rebinds an account that already has an identitySub to another one', async () => {
+      const established = await testDb.user.create({
+        data: { identitySub: 'login-sub-1', email: 'taken@example.com' },
       });
 
       const body = await meQuery({
-        'x-user-id': 'login-sub-7',
-        'x-user-email': 'shared@example.com',
-        'x-user-name': 'Shared',
+        'x-user-id': 'login-sub-2',
+        'x-user-email': 'Taken@example.com',
+      });
+
+      expect(body.data).toBeNull();
+      expect(body.errors?.[0].extensions.code).toBe('CONFLICT');
+      const row = await testDb.user.findUniqueOrThrow({
+        where: { id: established.id },
+      });
+      expect(row.identitySub).toBe('login-sub-1');
+      expect(await testDb.user.count()).toBe(1);
+    });
+
+    it.each([
+      ['with no stub', false],
+      ['claiming a stub', true],
+    ])(
+      'settles concurrent first requests on one row (%s)',
+      async (_label, withStub) => {
+        if (withStub) {
+          await testDb.user.create({ data: { email: 'new@example.com' } });
+        }
+
+        const bodies = await Promise.all(
+          Array.from({ length: 5 }, () =>
+            meQuery({
+              'x-user-id': 'login-new',
+              'x-user-email': 'new@example.com',
+            }),
+          ),
+        );
+
+        for (const body of bodies) {
+          expect(body.errors).toBeUndefined();
+        }
+        const rows = await testDb.user.findMany();
+        expect(rows).toHaveLength(1);
+        expect(rows[0].identitySub).toBe('login-new');
+        expect(new Set(bodies.map((b) => b.data?.me.id))).toEqual(
+          new Set([rows[0].id]),
+        );
+      },
+    );
+
+    it('keeps the old email when the new one already belongs to another row', async () => {
+      const user = await testDb.user.create({
+        data: { identitySub: 'login-sub-1', email: 'old@example.com' },
+      });
+      await testDb.user.create({ data: { email: 'new@example.com' } });
+
+      const body = await meQuery({
+        'x-user-id': 'login-sub-1',
+        'x-user-email': 'new@example.com',
       });
 
       expect(body.errors).toBeUndefined();
-      expect(body.data?.me.id).toBe(candidate.id);
-
-      const rows = await testDb.user.findMany({
-        where: { email: 'shared@example.com' },
+      expect(body.data?.me).toMatchObject({
+        id: user.id,
+        email: 'old@example.com',
       });
-      expect(rows).toHaveLength(1);
-      expect(rows[0].identitySub).toBe('login-sub-7');
-      expect(rows[0].name).toBe('Shared');
-
-      const shares = await testDb.listShare.findMany({
-        where: { userId: candidate.id },
-      });
-      expect(shares).toHaveLength(1);
     });
 
     it('still creates a row normally when nothing pre-exists for that email', async () => {
