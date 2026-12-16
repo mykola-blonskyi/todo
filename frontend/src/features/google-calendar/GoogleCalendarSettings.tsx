@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import { Badge } from '@ui/components/badge';
 import { buttonVariants } from '@ui/components/button';
 import { cn } from '@shared/lib/utils';
+import { NotForDemo } from '@/shared/ui/demo';
 import { DisconnectGoogleCalendarButton } from './DisconnectGoogleCalendarButton';
 
 interface GoogleCalendarSettingsProps {
@@ -32,39 +33,41 @@ export function GoogleCalendarSettings({
 }: GoogleCalendarSettingsProps) {
   const t = useTranslations('Settings');
   return (
-    <div className={cn('flex flex-col gap-3', className)}>
-      {banner === 'connected' ? (
-        <p className="text-sm text-emerald-600">{t('connectSuccess')}</p>
-      ) : null}
-      {banner === 'error' ? (
-        <p className="text-sm text-destructive">{t('connectError')}</p>
-      ) : null}
-      {!connected ? (
-        available ? (
-          <ConnectLink label={t('connectButton')} />
+    <NotForDemo reason="calendar">
+      <div className={cn('flex flex-col gap-3', className)}>
+        {banner === 'connected' ? (
+          <p className="text-sm text-emerald-600">{t('connectSuccess')}</p>
+        ) : null}
+        {banner === 'error' ? (
+          <p className="text-sm text-destructive">{t('connectError')}</p>
+        ) : null}
+        {!connected ? (
+          available ? (
+            <ConnectLink label={t('connectButton')} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{t('notAvailable')}</p>
+          )
+        ) : needsReconnect ? (
+          <>
+            <Badge variant="destructive" className="self-start">
+              {t('reconnectNeeded')}
+            </Badge>
+            <p className="text-sm text-muted-foreground">
+              {t('reconnectExplanation')}
+            </p>
+            <ConnectLink label={t('reconnectButton')} />
+            <DisconnectGoogleCalendarButton canReconnect={verified} />
+          </>
         ) : (
-          <p className="text-sm text-muted-foreground">{t('notAvailable')}</p>
-        )
-      ) : needsReconnect ? (
-        <>
-          <Badge variant="destructive" className="self-start">
-            {t('reconnectNeeded')}
-          </Badge>
-          <p className="text-sm text-muted-foreground">
-            {t('reconnectExplanation')}
-          </p>
-          <ConnectLink label={t('reconnectButton')} />
-          <DisconnectGoogleCalendarButton canReconnect={verified} />
-        </>
-      ) : (
-        <>
-          <Badge variant="secondary" className="self-start">
-            {t('connected')}
-          </Badge>
-          <DisconnectGoogleCalendarButton canReconnect={verified} />
-        </>
-      )}
-    </div>
+          <>
+            <Badge variant="secondary" className="self-start">
+              {t('connected')}
+            </Badge>
+            <DisconnectGoogleCalendarButton canReconnect={verified} />
+          </>
+        )}
+      </div>
+    </NotForDemo>
   );
 }
 

@@ -7,6 +7,7 @@ import {
   CardTitle,
 } from '@ui/components/card';
 import { LoginSignInButton } from '@features/auth/components/LoginSignInButton';
+import { demoEnabled } from '@shared/lib/demo';
 import type { LoginPageProps } from '../types';
 import { BrandLink } from '../shared/BrandLink';
 
@@ -26,7 +27,7 @@ export function LoginPage({ locale, callbackUrl }: LoginPageProps) {
             <CardDescription>{t('subtitle')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <LoginSignInButton callbackUrl={callbackUrl} />
+            <LoginSignInButton callbackUrl={callbackUrl} demo={demoEnabled()} />
           </CardContent>
         </Card>
       </div>

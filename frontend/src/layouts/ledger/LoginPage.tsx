@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { LoginSignInButton } from '@features/auth/components/LoginSignInButton';
+import { demoEnabled } from '@shared/lib/demo';
 import type { LoginPageProps } from '../types';
 
 export function LoginPage({ callbackUrl }: LoginPageProps) {
@@ -20,7 +21,7 @@ export function LoginPage({ callbackUrl }: LoginPageProps) {
           <span>{t('subtitle')}</span>
         </div>
         <div className="border-t p-4">
-          <LoginSignInButton callbackUrl={callbackUrl} />
+          <LoginSignInButton callbackUrl={callbackUrl} demo={demoEnabled()} />
         </div>
       </div>
     </main>

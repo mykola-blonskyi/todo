@@ -41,8 +41,8 @@ _Avoid_: Project Access (the hub's old manual grant, which no longer gates todol
 
 ### Demo account
 
-The one shared User a visitor can enter without signing in. Writable, and reset to its seed nightly
-(business-rules.md Rule 32).
+The one shared User a visitor can enter without signing in, from the sign-in or home page. Writable,
+and reset to its seed every night at 03:00 UTC (business-rules.md Rule 32).
 _Avoid_: guest, trial (nothing carries over from it to a real account)
 
 ---

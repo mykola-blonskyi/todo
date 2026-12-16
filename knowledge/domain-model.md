@@ -28,6 +28,8 @@ Fields:
   owns or already has an entry for are dropped. If that row is signed in, or holds anything beyond
   invitations (a List, a comment: a migrated account nobody has reclaimed yet), nothing merges and
   the User keeps the old email.
+- The demo account (Rule 32) is an ordinary row with `identitySub` `todolist-demo` and email
+  `demo@todolist.invalid`. Its nightly reset creates it the first time.
 - `locale` (enum: en/ru/uk/es, default `en`)
 - `theme` (enum: light/dark/system, default `light` — light/dark mode only)
 - `palette` (enum: classic/rose/indigo/ocean/forest/olive/honey/clay/coral/violet/graphite/paper,

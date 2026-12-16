@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { CalendarDays, ListChecks, Repeat, Users } from 'lucide-react';
 import { LoginSignInButton } from '@features/auth/components/LoginSignInButton';
+import { demoEnabled } from '@shared/lib/demo';
 import { LegalLinks } from './LegalLinks';
 
 const FEATURES = [
@@ -35,7 +36,7 @@ export function PublicHome() {
         <h2 id="sign-in-heading" className="sr-only">
           {t('signInHeading')}
         </h2>
-        <LoginSignInButton />
+        <LoginSignInButton demo={demoEnabled()} />
       </section>
 
       <section aria-labelledby="features-heading" className="mt-16">

@@ -396,7 +396,8 @@
         {
           "title": "Who can use todolist",
           "paragraphs": [
-            "You must be at least 16 years old. You sign in with an account at login.blonskyi.dev, and you are responsible for keeping that account secure."
+            "You must be at least 16 years old. You sign in with an account at login.blonskyi.dev, and you are responsible for keeping that account secure.",
+            "You can also try todolist without signing in, in a demo account that everyone shares. Anyone who opens it can see and change what you put there, and it goes back to its sample content every night at 03:00 UTC. It cannot share lists, connect Google Calendar or be deleted."
           ]
         },
         {
@@ -466,7 +467,7 @@
           "paragraphs": [
             "The people on a list or template you share, or that you are invited to, see your name, email address and picture, and the comments you write there. Before someone accepts your invitation, you see only the address you typed.",
             "The operator has technical access to the server and its database, and looks at stored data only to keep the service running, to deal with abuse, or to answer a request from you.",
-            "The demo account is shared by everyone who opens it. Anything typed into it is visible to other visitors until it is reset every night, so do not put personal information there."
+            "The demo account is shared by everyone who opens it. Anything typed into it is visible to other visitors until it is reset every night at 03:00 UTC, so do not put personal information there."
           ]
         },
         {
@@ -539,5 +540,13 @@
     "templatesPerUser": "You have {count} templates, the most allowed. Delete one to create another.",
     "requestsPerMinute": "Too many changes in a short time. Wait a minute and try again.",
     "invitationsPerDay": "You've reached the limit of {count} invitations per 24 hours. Try again later."
+  },
+  "Demo": {
+    "banner": "Shared demo: everyone who opens it sees what you type here. It goes back to its sample content every night at 03:00 UTC.",
+    "tryButton": "Try the demo",
+    "tryHint": "No sign-up. A shared account with sample lists that anyone can change. It resets every night at 03:00 UTC.",
+    "sharing": "Sharing is turned off in the demo.",
+    "calendar": "Google Calendar is turned off in the demo.",
+    "deletion": "The demo account cannot be deleted. It resets every night instead."
   }
 }

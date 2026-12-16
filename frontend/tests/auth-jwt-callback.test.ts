@@ -32,4 +32,13 @@ describe('jwtCallback', () => {
 
     expect(result.userId).toBeUndefined();
   });
+
+  it('gives a demo sign-in the demo identity, whatever the provider returned', () => {
+    const result = jwtCallback({
+      token: { email: 'demo@todolist.invalid' },
+      account: { provider: 'demo' },
+    });
+
+    expect(result.userId).toBe('todolist-demo');
+  });
 });

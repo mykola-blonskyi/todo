@@ -1,16 +1,29 @@
 import type { Request } from 'express';
 import { Identity } from './identity.types';
+import { DEMO_EMAIL, DEMO_IDENTITY_SUB, demoEnabled } from './demo-identity';
 
 // Shared by IdentityGuard and the currentUser DataLoader (src/graphql/loaders.ts)
 // - both need to parse the same trusted headers, but the loader can't depend on
 // the guard having already run (see loaders.ts for why). Returns null instead of
 // throwing so each caller picks its own error.
+//
+// The demo identity is the server's own (Rule 32): its email and name are
+// fixed here, it is refused while the demo is off, and no other identity may
+// carry its address.
 export function parseIdentity(req: Request): Identity | null {
   const identitySub = req.headers['x-user-id'];
   const rawEmail = req.headers['x-user-email'];
   const email = typeof rawEmail === 'string' ? normalizeEmail(rawEmail) : '';
 
   if (typeof identitySub !== 'string' || !identitySub || !email) {
+    return null;
+  }
+  if (identitySub === DEMO_IDENTITY_SUB) {
+    return demoEnabled()
+      ? { identitySub, email: DEMO_EMAIL, name: 'Demo' }
+      : null;
+  }
+  if (email === DEMO_EMAIL) {
     return null;
   }
 

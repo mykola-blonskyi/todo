@@ -5,6 +5,7 @@ import {
   BACKEND_URL,
   DATABASE_URL,
   FRONTEND_URL,
+  NO_DEMO_FRONTEND_URL,
 } from './e2e/setup/constants';
 
 export default defineConfig({
@@ -44,6 +45,7 @@ export default defineConfig({
         GOOGLE_CLIENT_ID: 'e2e-dummy-google-client-id',
         GOOGLE_CLIENT_SECRET: 'e2e-dummy-google-client-secret',
         BACKEND_SECRET,
+        DEMO_ENABLED: 'true',
       },
     },
     {
@@ -56,6 +58,26 @@ export default defineConfig({
       env: {
         APP_URL: FRONTEND_URL,
         AUTH_URL: `${FRONTEND_URL}/api/auth`,
+        AUTH_SECRET,
+        AUTH_TRUST_HOST: 'true',
+        BACKEND_URL: `${BACKEND_URL}/graphql`,
+        BACKEND_SECRET,
+        OIDC_ISSUER: 'https://oidc.test',
+        OIDC_CLIENT_SECRET: 'e2e-dummy-oidc-client-secret',
+        HUB_URL: 'http://hub.test',
+        DEMO_ENABLED: 'true',
+      },
+    },
+    // The same build with DEMO_ENABLED unset, for the demo-off checks.
+    {
+      name: 'frontend without demo',
+      command: 'pnpm --filter frontend start',
+      url: `${NO_DEMO_FRONTEND_URL}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      env: {
+        PORT: '3001',
+        APP_URL: NO_DEMO_FRONTEND_URL,
+        AUTH_URL: `${NO_DEMO_FRONTEND_URL}/api/auth`,
         AUTH_SECRET,
         AUTH_TRUST_HOST: 'true',
         BACKEND_URL: `${BACKEND_URL}/graphql`,

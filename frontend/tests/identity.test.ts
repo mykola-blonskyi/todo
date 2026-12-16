@@ -47,4 +47,19 @@ describe('getIdentity', () => {
       await getIdentity(new NextRequest('http://localhost:3000/')),
     ).toBeNull();
   });
+
+  it('ends a demo session once the demo is turned off', async () => {
+    getTokenMock.mockResolvedValue({
+      userId: 'todolist-demo',
+      email: 'demo@todolist.invalid',
+    });
+    const request = new NextRequest('http://localhost:3000/');
+
+    process.env.DEMO_ENABLED = 'true';
+    expect(await getIdentity(request)).toMatchObject({
+      userId: 'todolist-demo',
+    });
+    delete process.env.DEMO_ENABLED;
+    expect(await getIdentity(request)).toBeNull();
+  });
 });

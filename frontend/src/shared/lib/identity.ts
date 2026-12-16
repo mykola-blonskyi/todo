@@ -5,6 +5,7 @@ import {
   SESSION_COOKIE_SECURE,
 } from '@features/auth/lib/session-cookie';
 import type { Locale } from './i18n/config';
+import { DEMO_IDENTITY_SUB, demoEnabled } from './demo';
 
 export interface Identity {
   userId: string;
@@ -32,6 +33,10 @@ export async function identityFromRequestLike(
   });
 
   if (!token?.userId || !token.email) {
+    return null;
+  }
+  // A demo session outlives the setting by up to a day; it ends with it.
+  if (token.userId === DEMO_IDENTITY_SUB && !demoEnabled()) {
     return null;
   }
 

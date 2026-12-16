@@ -14,6 +14,7 @@ import { UsersService } from '../users/users.service';
 import { PublicUser } from '../users/public-user.model';
 import { CurrentUser } from '../identity/current-user.decorator';
 import type { Identity } from '../identity/identity.types';
+import { NotForDemo } from '../identity/demo-identity';
 import { ListShareStatus, ListTemplateRecurrenceType } from '@prisma/client';
 import { Invitation } from '../list-shares/invitation.model';
 import { TemplateInvite } from './template-invite.model';
@@ -196,6 +197,7 @@ export class ListTemplatesResolver {
   }
 
   @Mutation(() => Invitation)
+  @NotForDemo()
   async inviteToTemplate(
     @CurrentUser() identity: Identity,
     @Args('templateId', { type: () => ID }) templateId: string,

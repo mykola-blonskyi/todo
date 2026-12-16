@@ -11,6 +11,7 @@ const envSchema = z.object({
     }),
   BACKEND_SECRET: z.string().min(32),
   GOOGLE_CALENDAR_VERIFIED: z.enum(['true', 'false']).optional(),
+  DEMO_ENABLED: z.enum(['true', 'false']).optional(),
   PORT: z.coerce.number().int().positive().optional(),
 });
 

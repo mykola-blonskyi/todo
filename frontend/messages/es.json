@@ -396,7 +396,8 @@
         {
           "title": "Quién puede usar todolist",
           "paragraphs": [
-            "Debes tener al menos 16 años. Inicias sesión con una cuenta en login.blonskyi.dev y eres responsable de mantener esa cuenta segura."
+            "Debes tener al menos 16 años. Inicias sesión con una cuenta en login.blonskyi.dev y eres responsable de mantener esa cuenta segura.",
+            "También puedes probar todolist sin iniciar sesión, en una cuenta de demostración que comparten todas las personas. Cualquiera que la abra puede ver y cambiar lo que pongas allí, y vuelve a su contenido de ejemplo cada noche a las 03:00 UTC. No puede compartir listas, conectar Google Calendar ni eliminarse."
           ]
         },
         {
@@ -466,7 +467,7 @@
           "paragraphs": [
             "Las personas de una lista o plantilla que compartes, o a la que te invitan, ven tu nombre, tu dirección de email y tu foto, y los comentarios que escribes allí. Antes de que alguien acepte tu invitación, solo ves la dirección que escribiste.",
             "El titular tiene acceso técnico al servidor y a su base de datos, y solo consulta los datos almacenados para mantener el servicio en funcionamiento, para hacer frente a abusos o para responder a una solicitud tuya.",
-            "La cuenta de demostración la comparten todas las personas que la abren. Todo lo que se escribe en ella es visible para otros visitantes hasta que se restablece cada noche, así que no pongas información personal en ella."
+            "La cuenta de demostración la comparten todas las personas que la abren. Todo lo que se escribe en ella es visible para otros visitantes hasta que se restablece cada noche a las 03:00 UTC, así que no pongas información personal en ella."
           ]
         },
         {
@@ -539,5 +540,13 @@
     "templatesPerUser": "Tienes {count} plantillas, el máximo permitido. Elimina una para crear otra.",
     "requestsPerMinute": "Demasiados cambios en poco tiempo. Espera un minuto e inténtalo de nuevo.",
     "invitationsPerDay": "Has alcanzado el límite de {count} invitaciones cada 24 horas. Inténtalo más tarde."
+  },
+  "Demo": {
+    "banner": "Demo compartida: todas las personas que la abren ven lo que escribes aquí. Vuelve a su contenido de ejemplo cada noche a las 03:00 UTC.",
+    "tryButton": "Probar la demo",
+    "tryHint": "Sin registro. Una cuenta compartida con listas de ejemplo que cualquiera puede cambiar. Se restablece cada noche a las 03:00 UTC.",
+    "sharing": "Compartir está desactivado en la demo.",
+    "calendar": "Google Calendar está desactivado en la demo.",
+    "deletion": "La cuenta de demostración no se puede eliminar. En su lugar, se restablece cada noche."
   }
 }

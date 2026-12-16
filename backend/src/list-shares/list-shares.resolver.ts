@@ -13,6 +13,7 @@ import { UsersService } from '../users/users.service';
 import { ListSharesService } from './list-shares.service';
 import { CurrentUser } from '../identity/current-user.decorator';
 import type { Identity } from '../identity/identity.types';
+import { NotForDemo } from '../identity/demo-identity';
 import { Invitation } from './invitation.model';
 import { Loaders } from '../graphql/loaders.decorator';
 import type { GqlLoaders } from '../graphql/loaders';
@@ -31,6 +32,7 @@ export class ListSharesResolver {
   }
 
   @Mutation(() => Invitation)
+  @NotForDemo()
   async inviteToList(
     @CurrentUser() identity: Identity,
     @Args('listId', { type: () => ID }) listId: string,

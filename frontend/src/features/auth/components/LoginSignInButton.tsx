@@ -8,14 +8,20 @@ import { Link } from '@shared/lib/i18n/navigation';
 
 interface LoginSignInButtonProps {
   callbackUrl?: string;
+  // demoEnabled(), read by the server component that renders this.
+  demo?: boolean;
 }
 
 // A plain HTML form POSTing straight to Auth.js's own /api/auth/signin/login,
 // deliberately not signIn() or a Server Action: Next.js replays a Server
 // Action whose result is an external navigation, a real bug the hub already
 // root-caused (its ADR-015/016/017, and this repo's ADR-016).
-export function LoginSignInButton({ callbackUrl }: LoginSignInButtonProps) {
+export function LoginSignInButton({
+  callbackUrl,
+  demo = false,
+}: LoginSignInButtonProps) {
   const t = useTranslations('LoginPage');
+  const tDemo = useTranslations('Demo');
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -48,16 +54,41 @@ export function LoginSignInButton({ callbackUrl }: LoginSignInButtonProps) {
     );
   }
 
-  return (
-    <form method="POST" action="/api/auth/signin/login">
+  const hiddenFields = (
+    <>
       <input type="hidden" name="csrfToken" value={csrfToken ?? ''} />
       {callbackUrl && (
         <input type="hidden" name="callbackUrl" value={callbackUrl} />
       )}
-      <Button type="submit" className="w-full" disabled={!csrfToken}>
-        {t('signInButton')}
-      </Button>
-      {/* PL-5's "View demo" button goes here, beside sign-in on every page that offers it. */}
+    </>
+  );
+
+  return (
+    <div>
+      <form method="POST" action="/api/auth/signin/login">
+        {hiddenFields}
+        <Button type="submit" className="w-full" disabled={!csrfToken}>
+          {t('signInButton')}
+        </Button>
+      </form>
+      {demo ? (
+        // Credentials provider: Auth.js signs the visitor in as the demo
+        // identity without leaving this site (Rule 32).
+        <form method="POST" action="/api/auth/callback/demo" className="mt-3">
+          {hiddenFields}
+          <Button
+            type="submit"
+            variant="outline"
+            className="w-full"
+            disabled={!csrfToken}
+          >
+            {tDemo('tryButton')}
+          </Button>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            {tDemo('tryHint')}
+          </p>
+        </form>
+      ) : null}
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
         {t.rich('consent', {
           terms: (chunks) => (
@@ -72,6 +103,6 @@ export function LoginSignInButton({ callbackUrl }: LoginSignInButtonProps) {
           ),
         })}
       </p>
-    </form>
+    </div>
   );
 }

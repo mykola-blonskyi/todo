@@ -27,6 +27,8 @@ services:
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?}
       # Opens Calendar connect to everyone once Google verifies the project (Rule 33).
       GOOGLE_CALENDAR_VERIFIED: ${GOOGLE_CALENDAR_VERIFIED:-false}
+      # The shared demo account (Rule 32); one panel entry feeds both services.
+      DEMO_ENABLED: ${DEMO_ENABLED:-false}
       # Shared with the frontend below - one panel entry feeds both (ADR-019).
       BACKEND_SECRET: ${BACKEND_SECRET:?}
       PORT: 4000
@@ -63,6 +65,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
       BACKEND_URL: http://backend:4000/graphql
       BACKEND_SECRET: ${BACKEND_SECRET:?}
+      DEMO_ENABLED: ${DEMO_ENABLED:-false}
     # Long form, so this waits for the backend to be *healthy* rather than
     # merely started - the short form ignored the healthcheck below it, and on
     # a cold start the frontend took traffic while the backend was still
