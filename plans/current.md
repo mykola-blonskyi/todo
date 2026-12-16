@@ -239,7 +239,7 @@ Branch `epic/public-launch`. Each task is one PR into it. Rules: business-rules.
 The epic merges to `main`, which deploys, only on the owner's go-ahead.
 
 Wave 1, in parallel:
-- [ ] **PL-1 Sharing by email.** Lists and templates invite an exact address, the hub client is gone,
+- [x] **PL-1 Sharing by email.** Lists and templates invite an exact address, the hub client is gone,
       template collaborators consent once (Rules 4, 14)
 - [x] **PL-2 Limits.** Caps, request throttling, and a secret between frontend and backend (Rule 30)
 - [x] **PL-3 Public pages.** Signed-out home page, Terms, full Privacy Policy, links at sign-in
@@ -247,7 +247,7 @@ Wave 1, in parallel:
 Wave 2, in parallel, after wave 1:
 - [ ] **PL-4 Account deletion** (Rule 31)
 - [ ] **PL-5 Demo account** (Rule 32)
-- [ ] **PL-6 Calendar's own Google client**, gated until verified, with the submission pack (Rule 33)
+- [x] **PL-6 Calendar's own Google client**, gated until verified, with the submission pack (Rule 33)
 
 Wave 3:
 - [ ] **PL-7 Integration.** Full sign-up to sharing walkthrough, docs, launch checklist
