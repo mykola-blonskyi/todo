@@ -246,7 +246,7 @@ Wave 1, in parallel:
 
 Wave 2, in parallel, after wave 1:
 - [x] **PL-4 Account deletion** (Rule 31)
-- [ ] **PL-5 Demo account** (Rule 32)
+- [x] **PL-5 Demo account** (Rule 32)
 - [x] **PL-6 Calendar's own Google client**, gated until verified, with the submission pack (Rule 33)
 
 Wave 3:
