@@ -245,7 +245,7 @@ Wave 1, in parallel:
 - [x] **PL-3 Public pages.** Signed-out home page, Terms, full Privacy Policy, links at sign-in
 
 Wave 2, in parallel, after wave 1:
-- [ ] **PL-4 Account deletion** (Rule 31)
+- [x] **PL-4 Account deletion** (Rule 31)
 - [ ] **PL-5 Demo account** (Rule 32)
 - [x] **PL-6 Calendar's own Google client**, gated until verified, with the submission pack (Rule 33)
 

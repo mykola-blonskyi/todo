@@ -14,6 +14,7 @@ interface HomePageProps {
     categoryId?: string;
     uncategorized?: string;
     archived?: string;
+    accountDeleted?: string;
   }>;
 }
 
@@ -24,7 +25,8 @@ interface HomePageProps {
 // counts.
 export default async function HomePage({ searchParams }: HomePageProps) {
   if (!(await getServerIdentity())) {
-    return <PublicHome />;
+    const { accountDeleted } = await searchParams;
+    return <PublicHome accountDeleted={accountDeleted === '1'} />;
   }
 
   const [params, nav, appearance] = await Promise.all([

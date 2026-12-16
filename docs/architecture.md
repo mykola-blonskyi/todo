@@ -118,10 +118,12 @@ User → todo.blonskyi.dev → frontend middleware (proxy.ts)
   exchanges the code, verifies the ID token against login's JWKS, sets the session cookie
 → present → serve page
 → every server-side backend call resolves the caller from that same session cookie
-  (shared/lib/server-identity.ts) and sends x-user-id/x-user-email on the outbound GraphQL request
+  (shared/lib/server-identity.ts) and sends x-user-id/x-user-email, plus x-user-signed-in-at (when
+  the session's sign-in happened, stamped by the jwt callback), on the outbound GraphQL request
 → backend finds the local shadow User row by identitySub, or claims the stub an invitation left for
   that (lower-cased) email, or creates one — never rebinding a row that already has an
-  identitySub (ADR-003, ADR-019)
+  identitySub (ADR-003, ADR-019); when no row has the identitySub but a DeletedAccount tombstone
+  does, a session that signed in before the deletion gets ACCOUNT_DELETED instead (Rule 31)
   — login has already checked the user is not blocked and recorded the todolist client_members
   grant before issuing a token
   at all, so no separate access-gate call is needed (ADR-016)
@@ -164,6 +166,22 @@ GoogleCalendarConnection)
 ```
 Marking a Task done does nothing to the Calendar — Rule 9 was retired with ADR-015, along with the
 per-Task `CalendarSync.taskId` column.
+
+### Account deletion flow (Rule 31)
+```
+Settings shows how many shared Lists others will lose (User.ownedSharedListCount) → confirm()
+→ deleteAccount (no arguments: the caller's own account)
+→ backend, one transaction: lock the users row, copy the Calendar work (syncs of the caller's
+  Lists and the caller's own syncs, the connection), write the DeletedAccount tombstone, delete
+  every row naming the caller, the users row last, and invitation stubs left with no invitation
+→ after commit, in the background: delete each copied event, then revoke the caller's grant;
+  failures are logged
+→ frontend ends the session like a sign-out and lands on /{locale}?accountDeleted=1
+→ another browser still holding a session: its next page load gets ACCOUNT_DELETED from
+  fetchNavData → /api/account-deleted re-asks the backend and only then ends that session
+```
+Not covered: a request already past the users-row lock fails on the missing row instead of
+completing, and Calendar cleanup still running when the backend restarts is not resumed.
 
 ---
 

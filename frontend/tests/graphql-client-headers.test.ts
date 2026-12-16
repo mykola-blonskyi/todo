@@ -75,6 +75,33 @@ describe('graphqlFetch identity headers', () => {
   });
 });
 
+describe('graphqlFetch sign-in time', () => {
+  it('sends the session sign-in time as a decimal string', async () => {
+    getServerIdentity.mockResolvedValue({
+      userId: 'sub-1',
+      email: 'owner@example.com',
+      signedInAt: 1_700_000_000_000,
+    });
+    const { graphqlFetch } = await import('@shared/lib/graphql-client');
+
+    await graphqlFetch('query { me { id } }');
+
+    expect(sentHeaders()['x-user-signed-in-at']).toBe('1700000000000');
+  });
+
+  it('omits it for a session from before the marker existed', async () => {
+    getServerIdentity.mockResolvedValue({
+      userId: 'sub-1',
+      email: 'owner@example.com',
+    });
+    const { graphqlFetch } = await import('@shared/lib/graphql-client');
+
+    await graphqlFetch('query { me { id } }');
+
+    expect(sentHeaders()['x-user-signed-in-at']).toBeUndefined();
+  });
+});
+
 describe('graphqlFetch backend secret', () => {
   beforeEach(() => {
     getServerIdentity.mockResolvedValue({

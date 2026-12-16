@@ -36,6 +36,13 @@ export function isMissing(error: unknown): boolean {
   );
 }
 
+// The caller's account was deleted after this session signed in (Rule 31).
+export function isAccountDeleted(error: unknown): boolean {
+  return (
+    error instanceof GraphQLRequestError && error.code === 'ACCOUNT_DELETED'
+  );
+}
+
 // Sends the caller's identity to the backend, which trusts it absolutely
 // (ADR-003), so this is the trust boundary: the identity must come from the
 // signed session and never from a request header a client can set. An
@@ -64,6 +71,9 @@ export async function graphqlFetch<T>(
         : {}),
       ...(caller?.image
         ? { 'x-user-image': encodeURIComponent(caller.image) }
+        : {}),
+      ...(caller?.signedInAt !== undefined
+        ? { 'x-user-signed-in-at': String(caller.signedInAt) }
         : {}),
       // ADR-019. Unset sends nothing, and the backend refuses every call.
       ...(process.env.BACKEND_SECRET

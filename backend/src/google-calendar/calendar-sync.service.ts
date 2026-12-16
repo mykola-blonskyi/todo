@@ -5,7 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { ListShareStatus } from '@prisma/client';
+import {
+  CalendarSync,
+  GoogleCalendarConnection,
+  ListShareStatus,
+} from '@prisma/client';
 import { GoogleCalendarService } from './google-calendar.service';
 import { GoogleCalendarApiClient } from './google-calendar-api.client';
 import { GoogleGrantRevokedError } from './google-calendar.errors';
@@ -137,6 +141,47 @@ export class CalendarSyncService {
     await this.prisma.calendarSync.delete({
       where: { userId_listId: { userId, listId } },
     });
+  }
+
+  // Account deletion (Rule 31): runs after the rows are gone, from a copy
+  // taken inside the deleting transaction, so it is never part of the request
+  // and never holds the transaction open across Google calls. Deletes every
+  // event in `syncs` (the deleted User's own, and other Users' events of the
+  // Lists that went), then revokes the deleted User's grant. Never throws.
+  async cleanUpDeletedAccount(
+    userId: string,
+    connection: GoogleCalendarConnection | null,
+    syncs: Pick<CalendarSync, 'userId' | 'googleEventId'>[],
+  ): Promise<void> {
+    let ownToken: Promise<string> | undefined;
+    for (const sync of syncs) {
+      const own = sync.userId === userId;
+      // Without a connection (disconnected earlier, Rule 27) there is no
+      // way to reach the User's own events.
+      if (own && !connection) {
+        continue;
+      }
+      try {
+        const accessToken = own
+          ? await (ownToken ??= this.googleCalendarService.accessTokenFrom(
+              connection!,
+            ))
+          : await this.googleCalendarService.getValidAccessToken(sync.userId);
+        await this.apiClient.deleteEvent(accessToken, sync.googleEventId);
+      } catch (error) {
+        if (!own) {
+          await this.flagIfRevoked(sync.userId, error);
+        }
+        this.logger.error(
+          `Failed to delete synced Calendar event ${sync.googleEventId} of a deleted account, user ${sync.userId}`,
+          error instanceof Error ? error.stack : error,
+        );
+      }
+    }
+
+    if (connection) {
+      await this.googleCalendarService.revoke(connection);
+    }
   }
 
   // Whichever call first notices the grant is gone flags the connection, so

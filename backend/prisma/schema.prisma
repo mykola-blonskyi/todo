@@ -402,3 +402,16 @@ model ListCategoryAssignment {
   @@index([listId])
   @@map("list_category_assignments")
 }
+
+// ─── DeletedAccount ──────────────────────────────────────────────────────────
+// Tombstone of a deleted account (business-rules.md Rule 31). A session is a
+// cookie that outlives the User row, so a request from a session that began
+// before deletedAt must not recreate the row; a later sign-in may. Not a FK:
+// the users row is gone. Pruned once no such session can still be valid.
+
+model DeletedAccount {
+  identitySub String   @id
+  deletedAt   DateTime
+
+  @@map("deleted_accounts")
+}

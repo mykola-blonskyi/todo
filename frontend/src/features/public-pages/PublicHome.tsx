@@ -14,11 +14,23 @@ const FEATURES = [
 // What a signed-out visitor sees at /{locale}. One static design for every
 // layout, like the legal pages. It is also the homepage Google's OAuth review
 // looks at: it has to describe the app and link to the Privacy Policy.
-export function PublicHome() {
+export function PublicHome({
+  accountDeleted = false,
+}: {
+  accountDeleted?: boolean;
+}) {
   const t = useTranslations('Home');
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-12 sm:px-6 sm:py-20">
+      {accountDeleted ? (
+        <p
+          role="status"
+          className="mb-8 rounded-lg border bg-muted px-4 py-3 text-center text-sm"
+        >
+          {t('accountDeleted')}
+        </p>
+      ) : null}
       <section className="text-center">
         <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">
           todolist

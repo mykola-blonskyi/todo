@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DeleteListButton } from '@/features/todo-list/DeleteListButton';
+import { ConfirmButton } from '@/shared/ui/confirm-button';
 
-describe('DeleteListButton', () => {
+describe('ConfirmButton', () => {
   it('renders the given label', () => {
     const action = vi.fn().mockResolvedValue(undefined);
     render(
-      <DeleteListButton
+      <ConfirmButton
         action={action}
         label="Delete"
         confirmMessage="Delete this list?"
@@ -23,7 +23,7 @@ describe('DeleteListButton', () => {
     vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
 
     render(
-      <DeleteListButton
+      <ConfirmButton
         action={action}
         label="Delete"
         confirmMessage="Delete this list?"
@@ -41,7 +41,7 @@ describe('DeleteListButton', () => {
     vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
 
     render(
-      <DeleteListButton
+      <ConfirmButton
         action={action}
         label="Delete"
         confirmMessage="Delete this list?"

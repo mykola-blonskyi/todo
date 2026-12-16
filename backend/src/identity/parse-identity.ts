@@ -32,7 +32,16 @@ export function parseIdentity(req: Request): Identity | null {
     email,
     name: decodeHeader(req.headers['x-user-name']),
     image: decodeHeader(req.headers['x-user-image']),
+    signedInAt: parseTime(req.headers['x-user-signed-in-at']),
   };
+}
+
+// Epoch milliseconds, as the frontend stamps them on its session at sign-in.
+function parseTime(value: string | string[] | undefined) {
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+    return undefined;
+  }
+  return new Date(Number(value));
 }
 
 // A header value may only carry latin-1, so the frontend percent-encodes these

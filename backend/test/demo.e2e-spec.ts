@@ -178,6 +178,19 @@ describe('Demo account (Rule 32)', () => {
 
       expect(await demoContent()).toEqual(seed);
       expect((await demoUser()).layout).toBe('workspace');
+      expect(await testDb.deletedAccount.count()).toBe(0);
+      const openSession = await graphql<{ myLists: unknown[] }>(
+        `
+          {
+            myLists {
+              id
+            }
+          }
+        `,
+        { ...demo, 'x-user-signed-in-at': String(Date.now() - 60_000) },
+      );
+      expect(openSession.errors).toBeUndefined();
+      expect(openSession.data!.myLists).toHaveLength(5);
       expect(
         await testDb.list.findUnique({
           where: { id: aliceList.data!.createList.id },
@@ -234,6 +247,7 @@ describe('Demo account (Rule 32)', () => {
         `mutation { connectGoogleCalendar(code: "c", redirectUri: "http://x.test") }`,
         null,
       ],
+      ['deleting the account', `mutation { deleteAccount }`, null],
       [
         'syncing a List to Google Calendar',
         `mutation($id: ID!) { syncListToCalendar(listId: $id) }`,
@@ -258,6 +272,8 @@ describe('Demo account (Rule 32)', () => {
       expect(await testDb.listShare.count()).toBe(0);
       expect(await testDb.templateCollaborator.count()).toBe(0);
       expect(await testDb.googleCalendarConnection.count()).toBe(0);
+      expect(await testDb.deletedAccount.count()).toBe(0);
+      expect(await testDb.list.count({ where: { ownerId } })).toBe(5);
     });
 
     it('tells the demo Calendar is not available', async () => {

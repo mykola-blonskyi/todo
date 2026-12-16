@@ -3,6 +3,7 @@ import { getToken } from 'next-auth/jwt';
 import {
   SESSION_COOKIE_NAME,
   SESSION_COOKIE_SECURE,
+  SESSION_MAX_AGE_S,
 } from '@features/auth/lib/session-cookie';
 import type { Locale } from './i18n/config';
 import { DEMO_IDENTITY_SUB, demoEnabled } from './demo';
@@ -12,6 +13,7 @@ export interface Identity {
   email: string;
   name?: string;
   image?: string;
+  signedInAt?: number;
 }
 
 const AUTH_SECRET = process.env.AUTH_SECRET!;
@@ -39,12 +41,20 @@ export async function identityFromRequestLike(
   if (token.userId === DEMO_IDENTITY_SUB && !demoEnabled()) {
     return null;
   }
+  if (
+    typeof token.signedInAt === 'number' &&
+    Date.now() - token.signedInAt > SESSION_MAX_AGE_S * 1000
+  ) {
+    return null;
+  }
 
   return {
     userId: token.userId,
     email: token.email,
     name: typeof token.name === 'string' ? token.name : undefined,
     image: typeof token.picture === 'string' ? token.picture : undefined,
+    signedInAt:
+      typeof token.signedInAt === 'number' ? token.signedInAt : undefined,
   };
 }
 
